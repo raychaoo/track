@@ -25,7 +25,7 @@
 ## 待办
 
 1. **海报长图**：模板待确认（见 `docs/poster-memo.md`），确认后用 satori/resvg 出 PNG 存 R2。
-2. **部署**：`wrangler d1 create` → migrations → secrets（`ADMIN_TOKEN` / `SESSION_SECRET` / giscus）→ `npm run cf:deploy` → 绑自定义域。
+2. **部署**：`wrangler d1 create` → migrations → secrets（`ADMIN_TOKEN` / `SESSION_SECRET`）→ 构建前在 `.env.local` 或 CI 环境里设好 giscus 的 `NEXT_PUBLIC_*`（构建期内联进产物，Worker 的 vars/secrets 不生效）→ `npm run cf:deploy` → 绑自定义域。
 3. **R2 照片**：`activity_photos` 表已就绪，缺上传接口与详情页相册。
 4. **GPX 导出**：带隐私裁剪（去心率 / 去时间 / 起终点模糊）。
 5. **装备管理**：里程阈值 + 维护提醒。
