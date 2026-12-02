@@ -25,6 +25,10 @@ prototype/
 data/.cache/
 # 由 scripts 生成的中间产物
 data/*.sql
+# 本地 next dev 的导入结果（没有 D1 时的兜底）
+data/local-activities.json
+data/local-photos.json
+data/uploads/
 
 # os / editor
 .DS_Store

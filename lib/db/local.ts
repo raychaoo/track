@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Activity, ActivitySummary } from "@/lib/types";
+import type { Activity, ActivitySummary, Photo } from "@/lib/types";
 import type { ActivityStore, RouteSummary } from "./store";
 
 /**
@@ -8,12 +8,51 @@ import type { ActivityStore, RouteSummary } from "./store";
  * 生产环境走 D1（见 d1.ts），所以这里允许用 node:fs。
  */
 let cache: Activity[] | null = null;
+let cacheStamp = "";
+
+const SEED_FILE = path.join(process.cwd(), "data", "seed.json");
+const LOCAL_FILE = path.join(process.cwd(), "data", "local-activities.json");
+const PHOTOS_FILE = path.join(process.cwd(), "data", "local-photos.json");
+
+function stampOf(file: string): string {
+  try {
+    return `${fs.statSync(file).mtimeMs}`;
+  } catch {
+    return "0";
+  }
+}
 
 function load(): Activity[] {
-  if (cache) return cache;
-  const file = path.join(process.cwd(), "data", "seed.json");
-  const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as { activities: Activity[] };
-  cache = parsed.activities;
+  // 本地导入会写 local-activities.json，用 mtime 做缓存键，导入后刷新页面即可看到
+  const stamp = `${stampOf(SEED_FILE)}:${stampOf(LOCAL_FILE)}:${stampOf(PHOTOS_FILE)}`;
+  if (cache && cacheStamp === stamp) return cache;
+
+  const parsed = JSON.parse(fs.readFileSync(SEED_FILE, "utf8")) as { activities: Activity[] };
+  let local: Activity[] = [];
+  try {
+    const stored = JSON.parse(fs.readFileSync(LOCAL_FILE, "utf8")) as { activities?: Activity[] };
+    local = Array.isArray(stored.activities) ? stored.activities : [];
+  } catch {
+    /* 还没本地导入过 */
+  }
+
+  let photoOverrides: Record<string, Photo[]> = {};
+  try {
+    const stored = JSON.parse(fs.readFileSync(PHOTOS_FILE, "utf8")) as Record<string, Photo[]>;
+    if (stored && typeof stored === "object") photoOverrides = stored;
+  } catch {
+    /* 还没给 seed 活动补过图 */
+  }
+
+  cache = [...local, ...parsed.activities]
+    .map((activity) => {
+      const extra = photoOverrides[activity.slug];
+      return extra?.length
+        ? { ...activity, photos: [...(activity.photos ?? []), ...extra] }
+        : activity;
+    })
+    .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
+  cacheStamp = stamp;
   return cache;
 }
 

@@ -38,6 +38,34 @@ export function formatDateShort(iso: string): string {
   return `${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
+const CN_TIME_ZONE = "Asia/Shanghai";
+
+/** GPX 时间通常是 UTC，统一按站点所在时区展示 */
+export function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("zh-CN", {
+    timeZone: CN_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+export function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString("zh-CN", {
+    timeZone: CN_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+export function formatTimeRange(startIso: string, endIso: string | null): string {
+  return endIso ? `${formatTime(startIso)} → ${formatTime(endIso)}` : formatTime(startIso);
+}
+
 export function formatRelativeDay(iso: string): string {
   const then = new Date(iso).getTime();
   const now = Date.now();

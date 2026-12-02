@@ -37,6 +37,7 @@ function buildGpx(
       const [lat, lon, ele, hr] = point;
       const power = point[6] ?? null;
       const cadence = point[7] ?? null;
+      const temperature = point[8] ?? null;
       const parts = [`<trkpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}">`];
       if (ele !== null) parts.push(`<ele>${ele}</ele>`);
       if (opts.time) {
@@ -45,6 +46,7 @@ function buildGpx(
       const trackPointExt: string[] = [];
       if (opts.hr && hr !== null) trackPointExt.push(`<gpxtpx:hr>${hr}</gpxtpx:hr>`);
       if (cadence !== null) trackPointExt.push(`<gpxtpx:cad>${cadence}</gpxtpx:cad>`);
+      if (temperature !== null) trackPointExt.push(`<gpxtpx:atemp>${temperature}</gpxtpx:atemp>`);
       const extensions = [
         trackPointExt.length
           ? `<gpxtpx:TrackPointExtension>${trackPointExt.join("")}</gpxtpx:TrackPointExtension>`

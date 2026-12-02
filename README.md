@@ -42,7 +42,10 @@ wrangler d1 execute track-db --local --file=data/seed.sql
 | `/tracks/[slug]` | 单条详情：地图、天气、数据、备注、giscus 评论 |
 | `/import` | 站主导入（访客只看到登录框） |
 | `/api/auth/login` | 口令换签名 cookie |
-| `/api/activities/import` | 上传 GPX 写 D1（需要站主身份） |
+| `/api/activities/preview` | 解析 GPX 返回预览、抽稀点与统计（需要站主身份） |
+| `/api/activities/import` | 确认导入写 D1 / R2（需要站主身份） |
+| `/api/tracks/[slug]/photos` | 站主给已有活动补图（R2 / 本地） |
+| `/api/photos/[id]` | 公开读取活动图片；站主可 DELETE 删除 |
 
 ## 目录
 

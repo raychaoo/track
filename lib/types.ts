@@ -14,6 +14,8 @@ export type TrackPoint = [
   power?: number | null,
   /** 踏频 rpm（来自 GPX extensions；旧数据没有这一项） */
   cadence?: number | null,
+  /** 环境温度 °C（来自 gpxtpx:atemp；旧数据没有这一项） */
+  temperature?: number | null,
 ];
 
 export interface RouteBounds {
@@ -64,17 +66,33 @@ export interface Activity {
   sport: Sport;
   /** ISO 8601，带时区偏移 */
   startedAt: string;
+  /** 最后一个轨迹点的时间；没有时间数据的旧记录为 null */
+  endedAt: string | null;
   location: string | null;
   distanceKm: number;
   /** 移动时间 */
   durationSec: number;
   elapsedSec: number | null;
   elevationGainM: number | null;
+  /** 5 点中值滤波后的累计下降 */
+  descentM: number | null;
   maxAltitudeM: number | null;
+  minAltitudeM: number | null;
   avgSpeedKmh: number | null;
   maxSpeedKmh: number | null;
   avgHr: number | null;
   maxHr: number | null;
+  avgTempC: number | null;
+  minTempC: number | null;
+  maxTempC: number | null;
+  avgCadence: number | null;
+  maxCadence: number | null;
+  avgPower: number | null;
+  maxPower: number | null;
+  /** GPX 文件里的 creator / trk name / trk type 原值，保留导入来源 */
+  gpxCreator: string | null;
+  gpxName: string | null;
+  gpxType: string | null;
   calories: number | null;
   source: string;
   notes: string | null;

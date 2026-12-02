@@ -180,7 +180,7 @@ export function ProfileChart({ points, distanceKm, maxAltitude, avgHr, avgSpeed 
   return (
     <SurfaceCard
       title="轨迹数据剖面"
-      desc="速度、功率、踏频、心率、坡度、海拔按距离叠放；曲线按自身量程缩放，悬停看读数，点右上角标签开关。"
+      desc="速度、功率、踏频、温度、心率、坡度、海拔按距离叠放；曲线按自身量程缩放，悬停看读数，点右上角标签开关。"
       action={
         <div className="flex flex-wrap items-center justify-end gap-2.5 max-sm:justify-start">
           <div className="hidden items-baseline gap-3.5 text-[10.5px] text-muted-foreground lg:flex">

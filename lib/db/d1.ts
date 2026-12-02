@@ -1,5 +1,5 @@
 import type { Activity, ActivitySummary } from "@/lib/types";
-import { rowToActivity, rowToSummary, type ActivityRow } from "./map";
+import { rowToActivity, rowToSummary, type ActivityRow, type PhotoRow } from "./map";
 import type { ActivityStore, RouteSummary } from "./store";
 
 /* 只声明用到的 D1 子集，免得为了运行时类型再拖一个 workers-types 依赖 */
@@ -16,7 +16,8 @@ export interface D1Database {
 
 const SUMMARY_COLUMNS = `id, slug, title, sport, started_at, location, distance_km,
   duration_sec, elapsed_sec, elevation_gain_m, max_altitude_m, avg_speed_kmh,
-  max_speed_kmh, avg_hr, max_hr, calories, source, notes, preview`;
+  max_speed_kmh, avg_hr, max_hr, calories, source, notes, preview,
+  (SELECT COUNT(*) FROM activity_photos p WHERE p.activity_id = activities.id) AS photo_count`;
 
 export function createD1Store(db: D1Database): ActivityStore {
   return {
@@ -34,7 +35,16 @@ export function createD1Store(db: D1Database): ActivityStore {
         .prepare(`SELECT * FROM activities WHERE slug = ?`)
         .bind(slug)
         .first<ActivityRow>();
-      return row ? rowToActivity(row) : null;
+      if (!row) return null;
+
+      const { results: photos } = await db
+        .prepare(
+          `SELECT id, r2_key, caption, width, height, taken_at
+             FROM activity_photos WHERE activity_id = ? ORDER BY sort, id`
+        )
+        .bind(row.id)
+        .all<PhotoRow>();
+      return rowToActivity(row, photos);
     },
 
     async listRoutes(): Promise<RouteSummary[]> {

@@ -6,7 +6,7 @@ import type { TrackPoint } from "@/lib/types";
  * 功率 / 踏频来自 GPX extensions（老数据没有就不出这一项）。
  */
 
-export type ProfileKey = "speed" | "power" | "cadence" | "hr" | "grad" | "ele";
+export type ProfileKey = "speed" | "power" | "cadence" | "temp" | "hr" | "grad" | "ele";
 
 interface ProfileMeta {
   label: string;
@@ -16,12 +16,21 @@ interface ProfileMeta {
   digits: number;
 }
 
-export const PROFILE_ORDER: ProfileKey[] = ["speed", "power", "cadence", "hr", "grad", "ele"];
+export const PROFILE_ORDER: ProfileKey[] = [
+  "speed",
+  "power",
+  "cadence",
+  "temp",
+  "hr",
+  "grad",
+  "ele",
+];
 
 export const PROFILE_META: Record<ProfileKey, ProfileMeta> = {
   speed: { label: "速度", unit: "km/h", color: "var(--series-speed, #4f6f7d)", digits: 1 },
   power: { label: "功率", unit: "W", color: "var(--series-power, #b08a4f)", digits: 0 },
   cadence: { label: "踏频", unit: "rpm", color: "var(--series-cadence, #4f8a80)", digits: 0 },
+  temp: { label: "温度", unit: "°C", color: "var(--series-temp, #b9795c)", digits: 1 },
   hr: { label: "心率", unit: "bpm", color: "var(--series-hr, #c0674a)", digits: 0 },
   grad: { label: "坡度", unit: "%", color: "var(--series-grad, #8a6f9e)", digits: 1 },
   ele: { label: "海拔", unit: "m", color: "var(--series-ele, #6e7a55)", digits: 0 },
@@ -202,7 +211,7 @@ function buildSeries(key: ProfileKey, values: (number | null)[]): ProfileSeries 
     if (max - min < 0.5) return null;
   } else if (key === "speed") {
     if (max <= 0.5) return null;
-  } else if (key !== "ele") {
+  } else if (key === "power" || key === "cadence" || key === "hr") {
     if (max <= 0) return null;
   }
 
@@ -248,6 +257,10 @@ export function buildProfileSeries(points: TrackPoint[], distanceKm: number): Pr
     cadence: numericSeries(
       points.map((p) => (isNum(p[7]) ? p[7] : null)),
       0
+    ),
+    temp: numericSeries(
+      points.map((p) => (isNum(p[8]) ? p[8] : null)),
+      1
     ),
     hr: numericSeries(
       points.map((p) => (isNum(p[3]) && p[3] > 0 ? p[3] : null)),

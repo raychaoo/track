@@ -16,7 +16,8 @@
 ```
 GPX 文件
   └─ scripts/import-gpx.mjs / 管理端上传
-       ├─ 解析：点集、里程、爬升（5 点中值滤波）、心率、功率、踏频、时间
+       ├─ 解析：点集、起止时间、里程、爬升/下降（5 点中值滤波）、
+       │   心率、功率、踏频、温度（gpxtpx:atemp）
        ├─ 隐私裁剪：可选剥离心率 / 时间 / 起终点坐标
        ├─ D1：activities（route_json 压缩存点）
        └─ 异步：Open-Meteo 历史天气 → activity_weather
@@ -31,15 +32,17 @@ GPX 文件
 
 ## D1 schema 要点
 
-- `activities`：一条活动一行；轨迹点以 JSON 数组存 `route_json`（`[lat, lon, ele, hr, km, sec]`，抽稀到 15m 一个点；
-  有功率 / 踏频时再补第 7、8 位，老数据保持 6 位）。
-  这样一次查询就能拿到地图数据，避免 D1 里逐点建行。单条 ~200 点 ≈ 6KB，93 条约 600KB，仍在合理范围。
-  后续单条活动超过 ~2000 点时，把 `route_json` 换成 R2 对象，D1 只存 `r2_key`。
+- `activities`：一条活动一行；轨迹点以 JSON 数组存 `route_json`
+  （`[lat, lon, ele, hr, km, sec, power?, cadence?, temperature?]`，抽稀到 15m 一个点，
+  尾部可选位没有数据时不占位）。同时保存起止时间、累计下降、最低/最高海拔、
+  温度 / 踏频 / 功率的均值与极值，以及 GPX 原始 creator / trk name / type。
+  这样一次查询就能拿到地图与传感器数据，避免 D1 里逐点建行。单条 ~200 点 ≈ 6KB，93 条约 600KB，仍在合理范围。
+  后续单条活动超过 ~3000 点时，把 `route_json` 换成 R2 对象，D1 只存 `r2_key`。
 - `activity_weather`：一条活动一行日级天气（最高/最低/均温、降水、最大风速、WMO code、日出日落）。
 - `activity_photos`：R2 key + 尺寸 + 拍摄时间 + 排序。
 - `import_jobs`：每次导入留痕，便于排查“哪次导入产生了哪条活动”。
 
-迁移用 `migrations/0001_init.sql`，执行：
+迁移用 `migrations/0001_init.sql` 和 `migrations/0002_gpx_fields.sql`，执行：
 
 ```bash
 wrangler d1 migrations apply track-db --local   # 本地

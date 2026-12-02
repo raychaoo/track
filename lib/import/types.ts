@@ -1,0 +1,50 @@
+import type { GpxStats } from "@/lib/gpx/parse";
+import type { RouteBounds, Sport, TrackPoint } from "@/lib/types";
+
+/** `POST /api/activities/preview` 的返回：解析完成但还没有写库 */
+export interface GpxPreview {
+  fileName: string;
+  /** 从 <trk><name> 取到的标题，取不到就用文件名 */
+  title: string;
+  /** 优先用第一个轨迹点的时间；没有时间时由服务端补一个当天 08:00 */
+  startedAt: string;
+  /** 解析出的运动类型建议，前端仍可手动改 */
+  suggestedSport: Sport;
+  /** GPX 文件里的 creator / trk type / metadata time 原值 */
+  creator: string | null;
+  gpxType: string | null;
+  metadataTime: string | null;
+  points: TrackPoint[];
+  bounds: RouteBounds;
+  preview: string;
+  /** 抽稀后真正写库的点数 */
+  pointCount: number;
+  /** 原始 GPX 里的 trkpt 数量，用于描述文案 */
+  rawPointCount: number;
+  stats: GpxStats;
+}
+
+/** `POST /api/activities/import` 的确认载荷 */
+export interface ImportPayload {
+  title: string;
+  sport: Sport;
+  location: string | null;
+  startedAt: string;
+  notes: string | null;
+  points: TrackPoint[];
+  gpxCreator?: string | null;
+  gpxName?: string | null;
+  gpxType?: string | null;
+}
+
+export interface ImportPhotoResult {
+  saved: boolean;
+  message?: string;
+}
+
+export interface ImportConfirmResult {
+  ok: true;
+  slug: string;
+  stats: GpxStats;
+  photo: ImportPhotoResult;
+}

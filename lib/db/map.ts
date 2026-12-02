@@ -1,6 +1,7 @@
 import type {
   Activity,
   ActivitySummary,
+  Photo,
   RouteBounds,
   TrackPoint,
 } from "@/lib/types";
@@ -11,22 +12,46 @@ export interface ActivityRow {
   title: string;
   sport: string;
   started_at: string;
+  ended_at?: string | null;
   location: string | null;
   distance_km: number;
   duration_sec: number;
   elapsed_sec: number | null;
   elevation_gain_m: number | null;
+  descent_m?: number | null;
   max_altitude_m: number | null;
+  min_altitude_m?: number | null;
   avg_speed_kmh: number | null;
   max_speed_kmh: number | null;
   avg_hr: number | null;
   max_hr: number | null;
+  avg_temp_c?: number | null;
+  min_temp_c?: number | null;
+  max_temp_c?: number | null;
+  avg_cadence?: number | null;
+  max_cadence?: number | null;
+  avg_power?: number | null;
+  max_power?: number | null;
+  gpx_creator?: string | null;
+  gpx_name?: string | null;
+  gpx_type?: string | null;
   calories: number | null;
   source: string;
   notes: string | null;
   route_json: string;
   bounds_json: string;
   preview: string;
+  /** 列表查询用子查询带出来的图片数量 */
+  photo_count?: number;
+}
+
+export interface PhotoRow {
+  id: string;
+  r2_key: string;
+  caption: string | null;
+  width: number | null;
+  height: number | null;
+  taken_at: string | null;
 }
 
 export function rowToSummary(row: ActivityRow): ActivitySummary {
@@ -36,26 +61,39 @@ export function rowToSummary(row: ActivityRow): ActivitySummary {
     title: row.title,
     sport: (row.sport as ActivitySummary["sport"]) ?? "other",
     startedAt: row.started_at,
+    endedAt: row.ended_at ?? null,
     location: row.location,
     distanceKm: row.distance_km,
     durationSec: row.duration_sec,
     elapsedSec: row.elapsed_sec,
     elevationGainM: row.elevation_gain_m,
+    descentM: row.descent_m ?? null,
     maxAltitudeM: row.max_altitude_m,
+    minAltitudeM: row.min_altitude_m ?? null,
     avgSpeedKmh: row.avg_speed_kmh,
     maxSpeedKmh: row.max_speed_kmh,
     avgHr: row.avg_hr,
     maxHr: row.max_hr,
+    avgTempC: row.avg_temp_c ?? null,
+    minTempC: row.min_temp_c ?? null,
+    maxTempC: row.max_temp_c ?? null,
+    avgCadence: row.avg_cadence ?? null,
+    maxCadence: row.max_cadence ?? null,
+    avgPower: row.avg_power ?? null,
+    maxPower: row.max_power ?? null,
+    gpxCreator: row.gpx_creator ?? null,
+    gpxName: row.gpx_name ?? null,
+    gpxType: row.gpx_type ?? null,
     calories: row.calories,
     source: row.source,
     notes: row.notes,
     weather: null,
     preview: row.preview,
-    photoCount: 0,
+    photoCount: row.photo_count ?? 0,
   };
 }
 
-export function rowToActivity(row: ActivityRow): Activity {
+export function rowToActivity(row: ActivityRow, photoRows: PhotoRow[] = []): Activity {
   let points: TrackPoint[] = [];
   let bounds: RouteBounds = { minLat: 0, minLon: 0, maxLat: 0, maxLon: 0 };
   try {
@@ -64,9 +102,17 @@ export function rowToActivity(row: ActivityRow): Activity {
   } catch {
     /* 轨迹坏了也不该让详情页 500，降级成空路线 */
   }
+  const photos: Photo[] = photoRows.map((p) => ({
+    id: p.id,
+    key: p.r2_key,
+    caption: p.caption,
+    width: p.width,
+    height: p.height,
+    takenAt: p.taken_at,
+  }));
   return {
     ...rowToSummary(row),
     route: { points, bounds, preview: row.preview },
-    photos: [],
+    photos,
   };
 }

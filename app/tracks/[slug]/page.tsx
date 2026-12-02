@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Comments } from "@/components/comments/Comments";
+import { ActivityPhotos } from "@/components/tracks/ActivityPhotos";
 import { ActivitySwitcher } from "@/components/tracks/ActivitySwitcher";
 import { EditActivityButton } from "@/components/tracks/EditActivityButton";
 import { ExportDialog } from "@/components/tracks/ExportDialog";
@@ -20,8 +21,10 @@ import { computeSplits, formatSplitTime } from "@/lib/data/splits";
 import {
   formatClock,
   formatDate,
+  formatDateTime,
   formatDuration,
   formatNumber,
+  formatTime,
   SPORT_LABEL,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -112,6 +115,32 @@ export default async function TrackPage({
     { label: "最高海拔", value: formatNumber(activity.maxAltitudeM ?? 0, 0), unit: "m" },
   ];
 
+  const environment: { label: string; value: string }[] = [];
+  if (activity.avgTempC !== null && activity.avgTempC !== undefined) {
+    environment.push({
+      label: "温度（均 / 最低–最高）",
+      value: `${formatNumber(activity.avgTempC, 1)}°C · ${formatNumber(activity.minTempC ?? activity.avgTempC, 1)}–${formatNumber(activity.maxTempC ?? activity.avgTempC, 1)}°C`,
+    });
+  }
+  if (activity.descentM !== null && activity.descentM !== undefined) {
+    environment.push({ label: "累计下降", value: `${formatNumber(activity.descentM, 0)} m` });
+  }
+  if (activity.avgCadence !== null && activity.avgCadence !== undefined) {
+    environment.push({
+      label: "踏频（均 / 最大）",
+      value: `${Math.round(activity.avgCadence)} / ${activity.maxCadence ?? "—"} rpm`,
+    });
+  }
+  if (activity.avgPower !== null && activity.avgPower !== undefined) {
+    environment.push({
+      label: "功率（均 / 最大）",
+      value: `${Math.round(activity.avgPower)} / ${activity.maxPower ?? "—"} W`,
+    });
+  }
+  if (activity.gpxCreator) {
+    environment.push({ label: "GPX 来源", value: activity.gpxCreator });
+  }
+
   const options = all.slice(0, 60).map((a) => ({
     slug: a.slug,
     title: a.title,
@@ -147,6 +176,12 @@ export default async function TrackPage({
             {activity.title}
           </h1>
           <p className="text-[12.5px] text-muted-foreground">{activity.location ?? "未标注地点"}</p>
+          <p className="mt-0.5 text-[10.5px] tabular-nums text-muted-foreground/85">
+            {formatDateTime(activity.startedAt)}
+            {activity.endedAt ? ` → ${formatTime(activity.endedAt)}` : ""}
+            {" · 总耗时 "}
+            {formatDuration(activity.elapsedSec ?? activity.durationSec)}
+          </p>
           <WeatherLine weather={activity.weather} />
         </div>
 
@@ -241,6 +276,17 @@ export default async function TrackPage({
             ))}
           </div>
 
+          {environment.length ? (
+            <div className="mt-2 grid grid-cols-1 gap-1 rounded-2xl bg-secondary/40 px-3 py-2 text-[9.5px]">
+              {environment.map((item) => (
+                <div key={item.label} className="flex items-baseline justify-between gap-2">
+                  <span className="text-muted-foreground">{item.label}</span>
+                  <span className="font-semibold tabular-nums text-foreground/80">{item.value}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
           <div className="mt-3.5 border-t border-border/60 pt-3">
             <div className="mb-2 flex items-baseline justify-between">
               <span className="text-[12px] font-semibold">心率区间</span>
@@ -283,6 +329,15 @@ export default async function TrackPage({
           maxAltitude={activity.maxAltitudeM}
           avgHr={activity.avgHr}
           avgSpeed={activity.avgSpeedKmh}
+        />
+      </div>
+
+      <div className="mt-3.5">
+        <ActivityPhotos
+          slug={activity.slug}
+          photos={activity.photos}
+          admin={admin}
+          title={activity.title}
         />
       </div>
 
