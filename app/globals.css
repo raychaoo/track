@@ -1,0 +1,269 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* 主题走 data-theme（首帧前由 inline script 写入），而不是 shadcn 默认的 .dark */
+@custom-variant dark (&:is([data-theme='dark'] *));
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/fonts/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2');
+}
+
+:root {
+  /* shadcn 语义层 */
+  --background: #f4f1ec;
+  --foreground: #23211d;
+  --card: #ffffff;
+  --card-foreground: #23211d;
+  --popover: #ffffff;
+  --popover-foreground: #23211d;
+  --primary: #dd7454;
+  --primary-foreground: #ffffff;
+  --secondary: #f7f4ef;
+  --secondary-foreground: #23211d;
+  --muted: #f7f4ef;
+  --muted-foreground: #6f6a60;
+  --accent: #f1ece3;
+  --accent-foreground: #23211d;
+  --destructive: #bf4a2c;
+  --destructive-foreground: #ffffff;
+  --border: rgba(35, 33, 29, 0.1);
+  --input: rgba(35, 33, 29, 0.14);
+  --ring: rgba(221, 116, 84, 0.45);
+
+  /* 运动配色 / 品牌色 */
+  --brand: #dd7454;
+  --brand-ink: #a94e2b;
+  --brand-soft: rgba(221, 116, 84, 0.14);
+  --cycling: #c0674a;
+  --hiking: #6e7a55;
+  --other: #5e7480;
+  --ochre: #b08a4f;
+  --hr: #b35a3f;
+  --ele: #5e7f86;
+  --surface-2: #f7f4ef;
+  --surface-3: #efeae2;
+
+  --chart-1: #c0674a;
+  --chart-2: #6e7a55;
+  --chart-3: #5e7480;
+  --chart-4: #b08a4f;
+  --chart-5: #5e7f86;
+
+  --radius: 1.5rem;
+
+  --shadow-card: 0 1px 2px rgba(35, 33, 29, 0.04), 0 20px 50px -30px rgba(35, 33, 29, 0.35);
+  --shadow-float: 0 1px 2px rgba(35, 33, 29, 0.05), 0 24px 60px -30px rgba(35, 33, 29, 0.4);
+  --shadow-soft: 0 1px 2px rgba(35, 33, 29, 0.05), 0 10px 26px -18px rgba(35, 33, 29, 0.3);
+
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --background: #151412;
+  --foreground: #f4efe7;
+  --card: #1d1b18;
+  --card-foreground: #f4efe7;
+  --popover: #1d1b18;
+  --popover-foreground: #f4efe7;
+  --primary: #ee9575;
+  --primary-foreground: #241611;
+  --secondary: #26231f;
+  --secondary-foreground: #f4efe7;
+  --muted: #26231f;
+  --muted-foreground: #948c80;
+  --accent: #2f2b25;
+  --accent-foreground: #f4efe7;
+  --destructive: #e8734f;
+  --destructive-foreground: #1a0f0b;
+  --border: rgba(244, 239, 231, 0.12);
+  --input: rgba(244, 239, 231, 0.16);
+  --ring: rgba(238, 149, 117, 0.5);
+
+  --brand: #ee9575;
+  --brand-ink: #ffb79a;
+  --brand-soft: rgba(238, 149, 117, 0.16);
+  --cycling: #e08a66;
+  --hiking: #9daf86;
+  --other: #8ca3b0;
+  --ochre: #d2a868;
+  --hr: #e08a66;
+  --ele: #86aeb5;
+  --surface-2: #26231f;
+  --surface-3: #2f2b25;
+
+  --chart-1: #e08a66;
+  --chart-2: #9daf86;
+  --chart-3: #8ca3b0;
+  --chart-4: #d2a868;
+  --chart-5: #86aeb5;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 20px 50px -30px rgba(0, 0, 0, 0.8);
+  --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.35), 0 24px 60px -30px rgba(0, 0, 0, 0.9);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 26px -18px rgba(0, 0, 0, 0.7);
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont,
+    'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-cycling: var(--cycling);
+  --color-hiking: var(--hiking);
+  --color-other: var(--other);
+  --color-ochre: var(--ochre);
+  --color-hr: var(--hr);
+  --color-ele: var(--ele);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --radius-sm: calc(var(--radius) - 8px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 8px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    min-height: 100vh;
+    line-height: 1.6;
+    transition:
+      background-color 240ms cubic-bezier(0.22, 0.8, 0.24, 1),
+      color 240ms cubic-bezier(0.22, 0.8, 0.24, 1);
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgba(221, 116, 84, 0.07), transparent 62%),
+      radial-gradient(760px 480px at 88% 4%, rgba(138, 155, 126, 0.08), transparent 64%);
+  }
+
+  [data-theme='dark'] body::before {
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgba(221, 116, 84, 0.1), transparent 62%),
+      radial-gradient(760px 480px at 88% 4%, rgba(138, 155, 126, 0.06), transparent 64%);
+  }
+
+  ::selection {
+    background: var(--brand-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 少量动效只能写成 keyframes，其余一律走 Tailwind 工具类 */
+@keyframes kpi-grow {
+  from {
+    transform: scaleY(0.001);
+    opacity: 0.25;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes bar-grow-x {
+  from {
+    transform: scaleX(0.001);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.bar-grow-y {
+  transform-origin: bottom;
+  animation: kpi-grow 520ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
+}
+
+.bar-grow-x {
+  transform-origin: left;
+  animation: bar-grow-x 460ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
+}

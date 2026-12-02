@@ -1,0 +1,54 @@
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
+import { TopBar } from "@/components/layout/TopBar";
+
+export const metadata: Metadata = {
+  title: {
+    default: "Track · 户外运动数据",
+    template: "%s · Track",
+  },
+  description:
+    "把骑行与徒步的 GPX 轨迹汇总成一张可对比的年度数据面板：里程、爬升、速度、心率与探索范围。",
+  openGraph: {
+    title: "Track · 户外运动数据",
+    description: "骑行与徒步的轨迹分析：里程、爬升、心率、探索网格。",
+    type: "website",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f4f1ec" },
+    { media: "(prefers-color-scheme: dark)", color: "#151412" },
+  ],
+  width: "device-width",
+  initialScale: 1,
+};
+
+/** 首帧前定主题，避免刷新闪白 */
+const themeScript = `
+(function(){
+  try {
+    var saved = localStorage.getItem('track-theme');
+    var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
+    document.documentElement.dataset.theme = theme;
+  } catch (e) {}
+})();
+`;
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="zh-CN" data-theme="light" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body>
+        <TopBar />
+        <main className="mx-auto w-[min(calc(100%-40px),1440px)] pb-24 max-sm:w-[calc(100%-24px)] max-sm:pb-14">
+          {children}
+        </main>
+      </body>
+    </html>
+  );
+}

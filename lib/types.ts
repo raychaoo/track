@@ -1,0 +1,96 @@
+export type Sport = "cycling" | "hiking" | "other";
+
+/** 轨迹点：压缩成定长元组，避免每点一个对象把 payload 撑大。 */
+export type TrackPoint = [
+  lat: number,
+  lon: number,
+  ele: number | null,
+  hr: number | null,
+  /** 距起点的累计公里数 */
+  km: number | null,
+];
+
+export interface RouteBounds {
+  minLat: number;
+  minLon: number;
+  maxLat: number;
+  maxLon: number;
+}
+
+export interface RouteData {
+  points: TrackPoint[];
+  bounds: RouteBounds;
+  /** 1024×1024 画布上的归一化折线，用于列表 / 卡片缩略图 */
+  preview: string;
+}
+
+export interface WeatherDaily {
+  activityId: string;
+  /** YYYY-MM-DD */
+  date: string;
+  tempMaxC: number | null;
+  tempMinC: number | null;
+  tempMeanC: number | null;
+  precipitationMm: number | null;
+  precipitationHours: number | null;
+  windMaxKmh: number | null;
+  /** WMO weather code */
+  weatherCode: number | null;
+  sunrise: string | null;
+  sunset: string | null;
+  fetchedAt: string;
+}
+
+export interface Photo {
+  id: string;
+  /** R2 object key */
+  key: string;
+  caption: string | null;
+  width: number | null;
+  height: number | null;
+  takenAt: string | null;
+}
+
+export interface Activity {
+  id: string;
+  slug: string;
+  title: string;
+  sport: Sport;
+  /** ISO 8601，带时区偏移 */
+  startedAt: string;
+  location: string | null;
+  distanceKm: number;
+  /** 移动时间 */
+  durationSec: number;
+  elapsedSec: number | null;
+  elevationGainM: number | null;
+  maxAltitudeM: number | null;
+  avgSpeedKmh: number | null;
+  maxSpeedKmh: number | null;
+  avgHr: number | null;
+  maxHr: number | null;
+  calories: number | null;
+  source: string;
+  notes: string | null;
+  route: RouteData;
+  weather: WeatherDaily | null;
+  photos: Photo[];
+}
+
+/** 列表页用的轻量投影：不带轨迹点。 */
+export type ActivitySummary = Omit<Activity, "route" | "photos"> & {
+  preview: string;
+  photoCount: number;
+};
+
+export interface OverviewStats {
+  count: number;
+  totalDistance: number;
+  totalDuration: number;
+  totalElevation: number;
+  avgHr: number;
+  longest: ActivitySummary | null;
+  fastest: ActivitySummary | null;
+  highestHr: ActivitySummary | null;
+  highestAltitude: ActivitySummary | null;
+}
