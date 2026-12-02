@@ -28,7 +28,7 @@ export function SurfaceCard({
       )}
     >
       {title ? (
-        <CardHeader className="flex-row items-start justify-between gap-3.5 px-[22px] pt-5 pb-0 max-sm:px-4 max-sm:pt-4">
+        <CardHeader className="flex items-start justify-between gap-3.5 px-[22px] pt-5 pb-0 max-sm:px-4 max-sm:pt-4">
           <div>
             <CardTitle className="text-[15px] font-semibold tracking-[-0.01em]">{title}</CardTitle>
             {desc ? (

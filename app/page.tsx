@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Heatmap } from "@/components/overview/Heatmap";
 import { InsightStrip } from "@/components/overview/InsightStrip";
+import { Ledger } from "@/components/overview/Ledger";
 import { FilterBar } from "@/components/overview/FilterBar";
 import { RecordsCard } from "@/components/overview/RecordsCard";
 import { SportCard } from "@/components/overview/SportCard";
@@ -135,6 +136,10 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
 
       <div className="mt-3.5">
         <Heatmap weeks={weeks} months={heatMonths} count={list.length} />
+      </div>
+
+      <div className="mt-3.5">
+        <Ledger activities={list} />
       </div>
     </div>
   );
