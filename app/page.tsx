@@ -124,6 +124,9 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
           <Button asChild variant="outline" className="rounded-full max-sm:flex-1">
             <Link href="/tracks">全部轨迹地图 →</Link>
           </Button>
+          <Button asChild className="rounded-full max-sm:flex-1">
+            <Link href="/import">导入 GPX</Link>
+          </Button>
         </div>
       </section>
 
