@@ -1,6 +1,6 @@
 import { HR_CONFIG } from "@/lib/config";
 import { computeEf, computeTrimp } from "@/lib/data/metrics";
-import type { ActivitySummary } from "@/lib/types";
+import type { ActivitySummary, Sport } from "@/lib/types";
 
 export interface EfPoint {
   key: string;
@@ -9,18 +9,28 @@ export interface EfPoint {
   count: number;
 }
 
-/** 按月聚合的效率因子（只算骑行，跑步/徒步的 EF 不可比） */
-export function efSeries(list: ActivitySummary[], months = 12): EfPoint[] {
-  const cycling = list.filter((a) => a.sport === "cycling" && (a.avgHr ?? 0) > 0);
-  if (!cycling.length) return [];
+/** 按月聚合的效率因子，按运动类型分开（骑行/徒步不可直接比） */
+export function efSeries(
+  list: ActivitySummary[],
+  sport: Sport,
+  months = 8
+): { points: EfPoint[]; latest: number; deltaPct: number } {
+  const sub = list.filter((a) => a.sport === sport && (a.avgHr ?? 0) > 0 && (a.avgSpeedKmh ?? 0) > 0);
+  const keys = [...new Set(sub.map((a) => a.startedAt.slice(0, 7)))].sort().slice(-months);
 
-  const keys = [...new Set(cycling.map((a) => a.startedAt.slice(0, 7)))].sort().slice(-months);
-
-  return keys.map((key) => {
-    const sub = cycling.filter((a) => a.startedAt.startsWith(key));
-    const ef = sub.reduce((s, a) => s + computeEf(a), 0) / sub.length;
-    return { key, label: `${Number(key.slice(5, 7))}月`, ef, count: sub.length };
+  const points = keys.map((key) => {
+    const inMonth = sub.filter((a) => a.startedAt.startsWith(key));
+    return {
+      key,
+      label: `${Number(key.slice(5, 7))}月`,
+      ef: inMonth.reduce((s, a) => s + computeEf(a), 0) / inMonth.length,
+      count: inMonth.length,
+    };
   });
+
+  const latest = points.at(-1)?.ef ?? 0;
+  const prev = points.at(-2)?.ef ?? 0;
+  return { points, latest, deltaPct: prev ? ((latest - prev) / prev) * 100 : 0 };
 }
 
 export interface LoadWeek {
@@ -58,32 +68,52 @@ export function weeklyLoad(list: ActivitySummary[], weeks = 12): LoadWeek[] {
 }
 
 export interface HrZone {
+  code: string;
   name: string;
   range: string;
-  min: number;
-  max: number;
   seconds: number;
   pct: number;
   color: string;
 }
 
-const ZONE_DEFS = [
-  { name: "Z1", range: "< 60%", lo: 0.5, hi: 0.6, color: "var(--hiking)" },
-  { name: "Z2", range: "60–70%", lo: 0.6, hi: 0.7, color: "#9aa87f" },
-  { name: "Z3", range: "70–80%", lo: 0.7, hi: 0.8, color: "var(--ochre)" },
-  { name: "Z4", range: "80–90%", lo: 0.8, hi: 0.9, color: "var(--cycling)" },
-  { name: "Z5", range: "> 90%", lo: 0.9, hi: 1.2, color: "var(--hr)" },
+const ZONE_STYLE = [
+  { code: "Z1", name: "恢复", color: "#9b9588" },
+  { code: "Z2", name: "有氧", color: "#6e7a55" },
+  { code: "Z3", name: "节奏", color: "#5e7480" },
+  { code: "Z4", name: "乳酸", color: "#b08a4f" },
+  { code: "Z5", name: "极限", color: "#c0674a" },
 ];
 
+/** 心率储备（Karvonen）分档，Z1 到 Z5 */
+export function hrZoneDefs() {
+  const { restHr, maxHr } = HR_CONFIG;
+  const hrr = maxHr - restHr;
+  const calc = (pct: number) => Math.round(restHr + hrr * pct);
+  const tops = [calc(0.6) - 1, calc(0.7) - 1, calc(0.8) - 1, calc(0.9) - 1];
+
+  return ZONE_STYLE.map((style, i) => {
+    const min = i === 0 ? 0 : tops[i - 1] + 1;
+    const max = i === 4 ? 999 : tops[i];
+    return {
+      ...style,
+      min,
+      max,
+      range: i === 0 ? `<${max + 1}` : i === 4 ? `${min}+` : `${min}-${max}`,
+    };
+  });
+}
+
 /**
- * 心率区间分布。按点位心率占比折算时长（GPX 没有逐秒采样，
- * 用「该点时长 = 总时长 / 点数」是一个够用的近似）。
+ * 心率区间分布。GPX 没有逐秒采样，用「该点时长 = 总时长 / 点数」折算。
  */
 export function hrZones(
-  routes: { points: [number, number, number | null, number | null, number | null][]; durationSec: number }[]
+  routes: {
+    points: [number, number, number | null, number | null, number | null][];
+    durationSec: number;
+  }[]
 ): HrZone[] {
-  const { maxHr } = HR_CONFIG;
-  const secs = ZONE_DEFS.map(() => 0);
+  const zones = hrZoneDefs();
+  const secs = zones.map(() => 0);
 
   for (const route of routes) {
     if (!route.points.length) continue;
@@ -91,21 +121,19 @@ export function hrZones(
     for (const point of route.points) {
       const hr = point[3];
       if (!hr) continue;
-      const ratio = hr / maxHr;
-      const idx = ZONE_DEFS.findIndex((z) => ratio >= z.lo && ratio < z.hi);
+      const idx = zones.findIndex((z) => hr >= z.min && hr <= z.max);
       if (idx >= 0) secs[idx] += per;
     }
   }
 
   const total = secs.reduce((s, v) => s + v, 0) || 1;
-  return ZONE_DEFS.map((z, i) => ({
+  return zones.map((z, i) => ({
+    code: z.code,
     name: z.name,
     range: z.range,
-    min: z.lo * maxHr,
-    max: z.hi * maxHr,
+    color: z.color,
     seconds: secs[i],
     pct: (secs[i] / total) * 100,
-    color: z.color,
   }));
 }
 
@@ -123,9 +151,15 @@ export interface ClimbBucket {
 /** 爬坡密度：爬升 / 距离（m/km） */
 export function climbBuckets(list: ActivitySummary[]): ClimbBucket[] {
   const defs = [
-    { key: "flat", label: "平路", hint: "< 8 m/km", test: (g: number) => g < 8, color: "var(--hiking)" },
-    { key: "rolling", label: "起伏", hint: "8–15 m/km", test: (g: number) => g >= 8 && g < 15, color: "var(--ochre)" },
-    { key: "climb", label: "爬坡", hint: "> 15 m/km", test: (g: number) => g >= 15, color: "var(--cycling)" },
+    { key: "flat", label: "平路巡航", hint: "< 8 m/km", test: (g: number) => g < 8, color: "#c0674a" },
+    {
+      key: "rolling",
+      label: "起伏丘陵",
+      hint: "8–15 m/km",
+      test: (g: number) => g >= 8 && g < 15,
+      color: "#b08a4f",
+    },
+    { key: "climb", label: "硬核爬坡", hint: "> 15 m/km", test: (g: number) => g >= 15, color: "#6e7a55" },
   ];
 
   return defs.map((d) => {
@@ -148,4 +182,28 @@ export function climbBuckets(list: ActivitySummary[]): ClimbBucket[] {
       color: d.color,
     };
   });
+}
+
+export interface CityRow {
+  location: string;
+  count: number;
+  km: number;
+  maxAltitude: number;
+  lastDate: string;
+}
+
+export function cityBoard(list: ActivitySummary[], limit = 6): CityRow[] {
+  const map = new Map<string, CityRow>();
+  for (const a of list) {
+    const key = a.location || "未标注地点";
+    const cur =
+      map.get(key) ??
+      { location: key, count: 0, km: 0, maxAltitude: 0, lastDate: a.startedAt };
+    cur.count += 1;
+    cur.km += a.distanceKm;
+    cur.maxAltitude = Math.max(cur.maxAltitude, a.maxAltitudeM ?? 0);
+    cur.lastDate = cur.lastDate > a.startedAt ? cur.lastDate : a.startedAt;
+    map.set(key, cur);
+  }
+  return [...map.values()].sort((a, b) => b.km - a.km).slice(0, limit);
 }

@@ -1,22 +1,27 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { AbilityScatter } from "@/components/insights/AbilityScatter";
+import { CityBoard } from "@/components/insights/CityBoard";
 import { ClimbMix } from "@/components/insights/ClimbMix";
 import { EfTrend } from "@/components/insights/EfTrend";
+import { ExploreCard } from "@/components/insights/ExploreCard";
+import { GearBoard } from "@/components/insights/GearBoard";
 import { HrPyramid } from "@/components/insights/HrPyramid";
 import { LoadChart } from "@/components/insights/LoadChart";
-import { SurfaceCard } from "@/components/ui/surface-card";
+import { Button } from "@/components/ui/button";
 import { getStore } from "@/lib/db";
 import {
+  cityBoard,
   climbBuckets,
   efSeries,
   hrZones,
   weeklyLoad,
 } from "@/lib/data/insights";
 import { explorationStats } from "@/lib/data/metrics";
-import { formatNumber } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "训练分析",
-  description: "效率因子、训练负荷、心率区间与地形分布。",
+  description: "效率因子、训练负荷、心率区间、爬坡能力与探索范围。",
 };
 export const dynamic = "force-dynamic";
 
@@ -24,66 +29,72 @@ export default async function InsightsPage() {
   const store = await getStore();
   const [list, routes] = await Promise.all([store.listSummaries(), store.listRoutes()]);
 
-  const ef = efSeries(list);
+  const cycling = efSeries(list, "cycling");
+  const hiking = efSeries(list, "hiking");
+  const series = [
+    { label: "骑行", color: "#dd7454", ...cycling },
+    { label: "徒步", color: "#6e7a55", dashed: true, ...hiking },
+  ].filter((s) => s.points.length > 0);
+
   const load = weeklyLoad(list, 12);
   const zones = hrZones(routes);
   const climbs = climbBuckets(list);
   const explore = explorationStats(routes);
+  const cities = cityBoard(list);
+  const latest = list[0];
 
   return (
     <div className="pt-6 max-sm:pt-[18px]">
-      <header className="mb-5">
-        <span className="inline-flex items-center gap-[7px] rounded-full border border-border/80 bg-card py-1 pr-3 pl-2.5 text-[11.5px] font-semibold text-foreground/80 shadow-[var(--shadow-soft)]">
-          <span className="size-1.5 rounded-full bg-brand" />
-          全量数据 · {list.length} 次活动
-        </span>
-        <h1 className="mt-3.5 mb-2.5 text-[40px] leading-[1.1] font-semibold tracking-[-0.04em] max-sm:text-[28px]">
-          训练分析
-        </h1>
-        <p className="max-w-[62ch] text-[13px] leading-relaxed text-muted-foreground">
-          从效率因子、周负荷、心率区间到地形分布，回答“练得够不够、练得对不对”。
-        </p>
+      <header className="mb-5 flex items-end justify-between gap-5 max-sm:flex-col max-sm:items-start">
+        <div>
+          <span className="inline-flex items-center gap-[7px] rounded-full border border-border/80 bg-card py-1 pr-3 pl-2.5 text-[11.5px] font-semibold text-foreground/80 shadow-[var(--shadow-soft)]">
+            <span className="size-1.5 rounded-full bg-brand" />
+            全量数据 · {list.length} 次活动
+          </span>
+          <h1 className="mt-3.5 mb-2.5 text-[40px] leading-[1.1] font-semibold tracking-[-0.04em] max-sm:text-[28px]">
+            训练分析
+          </h1>
+          <p className="max-w-[60ch] text-[13px] leading-relaxed text-muted-foreground">
+            同样的路线，心率更低就是进步。把轨迹换算成效率、负荷、心率极化、爬坡能力与探索范围。
+          </p>
+        </div>
+        {latest ? (
+          <Button asChild variant="outline" className="flex-none rounded-full max-sm:w-full">
+            <Link href={`/tracks/${latest.slug}`}>查看最近一次 →</Link>
+          </Button>
+        ) : null}
       </header>
 
-      <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-3.5 max-lg:grid-cols-1">
-        <EfTrend points={ef} />
-        <LoadChart weeks={load} />
+      <div className="grid grid-cols-5 gap-3.5 max-lg:grid-cols-1">
+        <div className="col-span-3 max-lg:col-span-1">
+          <EfTrend series={series} />
+        </div>
+        <div className="col-span-2 max-lg:col-span-1">
+          <LoadChart weeks={load} />
+        </div>
       </div>
 
-      <div className="mt-3.5 grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-3.5 max-lg:grid-cols-1">
+      <div className="mt-3.5 grid grid-cols-3 gap-3.5 max-lg:grid-cols-1">
         <HrPyramid zones={zones} />
         <ClimbMix buckets={climbs} />
+        <ExploreCard
+          cells={explore.cells}
+          newKm={explore.newKm}
+          totalKm={explore.totalKm}
+          repeatPct={explore.repeatPct}
+          monthly={explore.monthly}
+        />
+      </div>
+
+      <div className="mt-3.5 grid grid-cols-3 gap-3.5 max-lg:grid-cols-1">
+        <div className="col-span-2 max-lg:col-span-1">
+          <AbilityScatter activities={list} />
+        </div>
+        <CityBoard rows={cities} />
       </div>
 
       <div className="mt-3.5">
-        <SurfaceCard
-          title="探索范围"
-          desc="100m 网格去重：跑过的格子越多，新探索里程越长"
-          contentClassName="pt-4 pb-5"
-        >
-          <div className="grid grid-cols-4 gap-3 max-sm:grid-cols-2">
-            {[
-              { label: "覆盖网格", value: formatNumber(explore.cells, 0), unit: "格" },
-              { label: "新探索里程", value: formatNumber(explore.newKm, 0), unit: "km" },
-              { label: "累计里程", value: formatNumber(explore.totalKm, 0), unit: "km" },
-              {
-                label: "重复率",
-                value: `${explore.repeatPct.toFixed(0)}`,
-                unit: "%",
-              },
-            ].map((item) => (
-              <div key={item.label} className="rounded-2xl bg-secondary/50 px-4 py-3">
-                <div className="text-[10.5px] font-semibold text-muted-foreground">{item.label}</div>
-                <div className="mt-1 flex items-baseline gap-1 text-[22px] font-semibold tracking-[-0.02em] tabular-nums">
-                  {item.value}
-                  <i className="text-[10.5px] font-medium not-italic text-muted-foreground">
-                    {item.unit}
-                  </i>
-                </div>
-              </div>
-            ))}
-          </div>
-        </SurfaceCard>
+        <GearBoard activities={list} />
       </div>
     </div>
   );

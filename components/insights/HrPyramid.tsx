@@ -15,38 +15,44 @@ export function HrPyramid({ zones }: { zones: HrZone[] }) {
   return (
     <SurfaceCard
       title="心率区间分布"
-      desc="按最大心率 195 bpm 划档，低强度占比越高越偏有氧"
-      action={
-        <span className="rounded-full bg-secondary/70 px-2.5 py-1 text-[10.5px] font-semibold tabular-nums">
-          Z1–Z2 {easy.toFixed(0)}% · Z4–Z5 {hard.toFixed(0)}%
-        </span>
-      }
-      contentClassName="pt-4 pb-3"
+      desc="Z1–Z5 时间占比，识别极化训练"
+      contentClassName="pt-3 pb-3"
     >
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-[7px]">
         {zones.map((zone) => (
-          <li key={zone.name} className="grid grid-cols-[42px_minmax(0,1fr)_52px_44px] items-center gap-3">
-            <span className="text-[11.5px] font-semibold tabular-nums">
-              {zone.name}
-              <i className="ml-1 text-[9.5px] font-medium not-italic text-muted-foreground">
-                {zone.range}
-              </i>
-            </span>
-            <span className="h-2.5 overflow-hidden rounded-full bg-surface-3">
+          <li
+            key={zone.code}
+            className="grid grid-cols-[16px_26px_64px_minmax(0,1fr)_38px_56px] items-center gap-2"
+          >
+            <span className="text-[10.5px] font-semibold text-muted-foreground">{zone.code}</span>
+            <span className="text-[10.5px] text-muted-foreground">{zone.name}</span>
+            <span className="text-[10px] tabular-nums text-muted-foreground">{zone.range}</span>
+            <span className="h-2 overflow-hidden rounded-full bg-surface-3">
               <span
                 className="bar-grow-x block h-full rounded-full"
                 style={{ width: `${Math.max(1, (zone.pct / max) * 100)}%`, background: zone.color }}
               />
             </span>
-            <span className="text-right text-[11px] tabular-nums text-muted-foreground">
-              {duration(zone.seconds)}
-            </span>
-            <span className="text-right text-[11.5px] font-semibold tabular-nums">
+            <span className="text-right text-[10.5px] font-semibold tabular-nums">
               {zone.pct.toFixed(0)}%
+            </span>
+            <span className="text-right text-[10px] tabular-nums text-muted-foreground">
+              {duration(zone.seconds)}
             </span>
           </li>
         ))}
       </ul>
+
+      <div className="mt-3 flex items-center justify-between border-t border-border/50 pt-2.5">
+        <span className="text-[10px] font-semibold tracking-[0.08em] text-muted-foreground">
+          POLARIZATION
+        </span>
+        <span className="text-[11px] text-muted-foreground">
+          低强度 <b className="font-semibold tabular-nums text-foreground/80">{easy.toFixed(0)}%</b>
+          {" · "}高强度{" "}
+          <b className="font-semibold tabular-nums text-foreground/80">{hard.toFixed(0)}%</b>
+        </span>
+      </div>
     </SurfaceCard>
   );
 }

@@ -1,66 +1,60 @@
 import { SurfaceCard } from "@/components/ui/surface-card";
 import type { EfPoint } from "@/lib/data/insights";
 
-const W = 640;
-const H = 232;
-const PAD = { top: 18, right: 16, bottom: 30, left: 38 };
+export interface EfSeriesInput {
+  label: string;
+  color: string;
+  dashed?: boolean;
+  points: EfPoint[];
+  latest: number;
+  deltaPct: number;
+}
 
-export function EfTrend({ points }: { points: EfPoint[] }) {
-  if (points.length < 2) {
+const W = 700;
+const H = 250;
+const PAD = { top: 16, right: 18, bottom: 34, left: 40 };
+
+export function EfTrend({ series }: { series: EfSeriesInput[] }) {
+  const all = series.flatMap((s) => s.points);
+  if (all.length < 2) {
     return (
-      <SurfaceCard title="效率因子 EF" desc="速度 / 心率，反映同样心率下能骑多快">
+      <SurfaceCard title="效率因子 EF 趋势" desc="EF = 平均速度 ÷ 平均心率 × 100">
         <p className="py-10 text-center text-[12.5px] text-muted-foreground">
-          数据不足，至少需要 2 个月的骑行记录。
+          数据不足，至少需要 2 个月的记录。
         </p>
       </SurfaceCard>
     );
   }
 
-  const values = points.map((p) => p.ef);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  const labels = series[0]?.points.map((p) => p.label) ?? [];
+  const values = all.map((p) => p.ef);
+  const min = Math.min(...values) * 0.97;
+  const max = Math.max(...values) * 1.03;
   const span = max - min || 1;
+
   const plotW = W - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;
-  const x = (i: number) => PAD.left + (i / (points.length - 1)) * plotW;
+  const stepX = labels.length > 1 ? plotW / (labels.length - 1) : plotW;
+  const x = (i: number) => PAD.left + i * stepX;
   const y = (v: number) => PAD.top + plotH - ((v - min) / span) * plotH;
-  const mean = values.reduce((s, v) => s + v, 0) / values.length;
-
-  let line = "";
-  for (let i = 0; i < points.length; i += 1) {
-    const [px, py] = [x(i), y(points[i].ef)];
-    if (i === 0) line = `M${px.toFixed(1)},${py.toFixed(1)}`;
-    else {
-      const [prevX, prevY] = [x(i - 1), y(points[i - 1].ef)];
-      const cx = (prevX + px) / 2;
-      line += ` C${cx.toFixed(1)},${prevY.toFixed(1)} ${cx.toFixed(1)},${py.toFixed(1)} ${px.toFixed(1)},${py.toFixed(1)}`;
-    }
-  }
-  const area = `${line} L${x(points.length - 1).toFixed(1)},${PAD.top + plotH} L${PAD.left},${PAD.top + plotH} Z`;
-  const last = points[points.length - 1];
-  const delta = ((last.ef - points[0].ef) / points[0].ef) * 100;
+  const primary = series[0];
 
   return (
     <SurfaceCard
-      title="效率因子 EF"
-      desc="速度 ÷ 心率，同样心率下越快说明有氧能力越好"
+      title="效率因子 EF 趋势"
+      desc="EF = 平均速度 ÷ 平均心率 × 100，上升代表同等心率下更快"
       action={
-        <span className="rounded-full bg-secondary/70 px-2.5 py-1 text-[10.5px] font-semibold tabular-nums">
-          最近 {last.ef.toFixed(1)} · 较首月 {delta >= 0 ? "+" : ""}
-          {delta.toFixed(0)}%
+        <span className="text-[26px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
+          {primary.latest.toFixed(1)}
+          <i className="ml-1.5 text-[10.5px] font-medium not-italic text-muted-foreground">
+            最新骑行 EF
+          </i>
         </span>
       }
-      contentClassName="pt-2 pb-3"
+      contentClassName="pt-3 pb-3"
     >
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="效率因子趋势">
-        <defs>
-          <linearGradient id="efFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#dd7454" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#dd7454" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-
-        {[0, 0.5, 1].map((t) => (
+        {[0, 0.25, 0.5, 0.75, 1].map((t) => (
           <line
             key={t}
             x1={PAD.left}
@@ -69,58 +63,92 @@ export function EfTrend({ points }: { points: EfPoint[] }) {
             y2={PAD.top + plotH * t}
             stroke="currentColor"
             className="text-border/50"
-            strokeDasharray="4 6"
           />
         ))}
 
-        <path d={area} fill="url(#efFill)" />
-        <path
-          d={line}
-          fill="none"
-          stroke="#dd7454"
-          strokeWidth="2"
-          strokeLinecap="round"
-          className="drop-shadow-sm"
-        />
-
-        <line
-          x1={PAD.left}
-          x2={W - PAD.right}
-          y1={y(mean)}
-          y2={y(mean)}
-          stroke="#a94e2b"
-          strokeOpacity="0.4"
-          strokeDasharray="3 4"
-        />
-
-        {points.map((p, i) => (
-          <g key={p.key}>
-            <circle cx={x(i)} cy={y(p.ef)} r="2.6" fill="#dd7454" />
-            {(i === 0 || i === points.length - 1 || i % Math.max(1, Math.ceil(points.length / 5)) === 0) && (
+        {series.map((s) => {
+          let d = "";
+          s.points.forEach((p, i) => {
+            const px = x(i);
+            const py = y(p.ef);
+            d += i === 0 ? `M${px.toFixed(1)},${py.toFixed(1)}` : `L${px.toFixed(1)},${py.toFixed(1)}`;
+          });
+          return (
+            <g key={s.label}>
+              <path
+                d={d}
+                fill="none"
+                stroke={s.color}
+                strokeWidth="2"
+                strokeDasharray={s.dashed ? "5 5" : undefined}
+                strokeLinecap="round"
+              />
+              {s.points.map((p, i) => (
+                <circle key={p.key} cx={x(i)} cy={y(p.ef)} r="3" fill={s.color} />
+              ))}
               <text
-                x={x(i)}
-                y={H - 10}
-                textAnchor="middle"
-                className="fill-muted-foreground text-[9px]"
+                x={x(s.points.length - 1) - 4}
+                y={y(s.points.at(-1)!.ef) + (s.dashed ? 16 : -10)}
+                textAnchor="end"
+                className="text-[10px] font-semibold"
+                fill={s.color}
               >
-                {p.label}
+                {s.label} {s.points.at(-1)!.ef.toFixed(1)}
               </text>
-            )}
-          </g>
+            </g>
+          );
+        })}
+
+        {labels.map((label, i) => (
+          <text
+            key={label + i}
+            x={x(i)}
+            y={H - 10}
+            textAnchor="middle"
+            className="fill-muted-foreground text-[10px]"
+          >
+            {label}
+          </text>
         ))}
 
-        <text x={PAD.left - 6} y={PAD.top + 4} textAnchor="end" className="fill-muted-foreground text-[9px]">
-          {max.toFixed(1)}
-        </text>
-        <text
-          x={PAD.left - 6}
-          y={PAD.top + plotH}
-          textAnchor="end"
-          className="fill-muted-foreground text-[9px]"
-        >
-          {min.toFixed(1)}
-        </text>
+        {[0, 0.5, 1].map((t) => (
+          <text
+            key={t}
+            x={PAD.left - 8}
+            y={PAD.top + plotH * t + 4}
+            textAnchor="end"
+            className="fill-muted-foreground text-[10px]"
+          >
+            {Math.round(max - span * t)}
+          </text>
+        ))}
       </svg>
+
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-3 border-t border-border/50 pt-2.5">
+        <div className="flex gap-4">
+          {series.map((s) => (
+            <span key={s.label} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <i
+                className="inline-block h-0.5 w-4 rounded-full"
+                style={{ background: s.color }}
+                aria-hidden="true"
+              />
+              {s.label} EF {s.latest.toFixed(1)}
+              <b
+                className={
+                  s.deltaPct >= 0
+                    ? "font-semibold text-hiking"
+                    : "font-semibold text-[var(--brand-ink)]"
+                }
+              >
+                {s.deltaPct >= 0 ? "+" : ""}
+                {s.deltaPct.toFixed(1)}%
+              </b>
+            </span>
+          ))}
+        </div>
+        <span className="text-[10px] text-muted-foreground">按月聚合 · 环比上月</span>
+      </div>
     </SurfaceCard>
   );
 }

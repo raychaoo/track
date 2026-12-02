@@ -19,34 +19,45 @@ export interface ExplorationStats {
   newKm: number;
   totalKm: number;
   repeatPct: number;
+  /** 按月的“新探索格子数”，用于分析页的小柱状图 */
+  monthly: { key: string; label: string; value: number }[];
 }
 
 /** 100m 网格探索度：按时间顺序把没见过的格子算作“新探索” */
 export function explorationStats(
-  routes: { points: RouteData["points"]; distanceKm: number }[]
+  routes: { points: RouteData["points"]; distanceKm: number; startedAt?: string }[]
 ): ExplorationStats {
   const seen = new Set<string>();
+  const byMonth = new Map<string, number>();
   let freshCells = 0;
   let totalKm = 0;
 
-  for (const route of routes) {
+  for (const route of [...routes].sort((a, b) => (a.startedAt ?? "").localeCompare(b.startedAt ?? ""))) {
     totalKm += route.distanceKm;
+    const month = route.startedAt?.slice(0, 7) ?? "";
     for (const point of route.points) {
       const key = `${Math.round(point[0] / 0.001)}:${Math.round(point[1] / 0.001)}`;
       if (!seen.has(key)) {
         seen.add(key);
         freshCells += 1;
+        if (month) byMonth.set(month, (byMonth.get(month) ?? 0) + 1);
       }
     }
   }
 
   const newKm = freshCells * 0.1;
+  const monthly = [...byMonth.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .slice(-8)
+    .map(([key, value]) => ({ key, label: `${Number(key.slice(5, 7))}月`, value }));
+
   return {
     cells: seen.size,
     freshCells,
     newKm,
     totalKm,
     repeatPct: totalKm > 0 ? Math.max(0, 100 - (newKm / totalKm) * 100) : 0,
+    monthly,
   };
 }
 
