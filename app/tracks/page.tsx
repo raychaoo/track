@@ -176,7 +176,7 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
       <div className="relative min-h-[420px] overflow-hidden rounded-[28px] border border-border/80 shadow-[var(--shadow-card)]">
         <TrackMap routes={mapRoutes} key={mapRoutes.map((r) => r.slug).join("-")} />
 
-        <div className="pointer-events-none absolute top-3 right-3 z-[500] flex gap-2 rounded-full border border-border/70 bg-card/85 px-3 py-1.5 text-[10.5px] font-semibold backdrop-blur">
+        <div className="pointer-events-none absolute top-3 right-3 z-10 flex gap-2 rounded-full border border-border/70 bg-card/85 px-3 py-1.5 text-[10.5px] font-semibold backdrop-blur">
           <span className="flex items-center gap-1.5">
             <i className="size-1.5 rounded-full bg-cycling" />
             骑行
@@ -191,7 +191,7 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
           </span>
         </div>
 
-        <div className="pointer-events-none absolute bottom-3 left-3 z-[500] rounded-full border border-border/70 bg-card/85 px-3 py-1.5 text-[10.5px] font-semibold text-muted-foreground backdrop-blur">
+        <div className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full border border-border/70 bg-card/85 px-3 py-1.5 text-[10.5px] font-semibold text-muted-foreground backdrop-blur">
           ROUTES {list.length}
         </div>
       </div>

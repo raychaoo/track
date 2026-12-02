@@ -27,7 +27,7 @@ export function ExportDialog({ slug, hasHr }: Props) {
 
       {open ? (
         <div
-          className="fixed inset-0 z-[1000] grid place-items-center bg-black/35 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] grid place-items-center bg-black/35 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label="导出 GPX"

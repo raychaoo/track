@@ -269,6 +269,16 @@
 }
 
 
+/* ---------- 层级 ----------
+   统一用 10 / 40 / 60 / 70 四档，别再随手写 z-[500]、z-[1000]：
+   10 = 地图内浮层（着色切换、回放条、图例）
+   40 = sticky 顶栏
+   60 = 模态框
+   70 = 下拉/弹出层（Radix Portal，必须盖过模态框与地图浮层）
+   Leaflet 自己的 pane z-index（200–700）被 .track-map 的 isolate 收敛在 z:0 里，
+   不会跟这四档打架。
+*/
+
 /* ---------- Leaflet 地图 ---------- */
 .track-tiles {
   filter: saturate(0.55) contrast(0.95) brightness(1.04);

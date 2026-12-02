@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { TrackMap, type MapRoute, type PlaybackState } from "@/components/map/TrackMap";
 import { ELE_STOPS, HR_STOPS, SPEED_STOPS, rangeOf, valueSeries, type ColorMode } from "@/lib/map/color";
@@ -23,6 +23,22 @@ export function TrackMapPanel({ route, ghost = null, zoomControls }: Props) {
   const [mode, setMode] = useState<ColorMode>("ele");
   const [playing, setPlaying] = useState(false);
   const [state, setState] = useState<PlaybackState | null>(null);
+  const fillRef = useRef<HTMLSpanElement>(null);
+
+  // 进度条直接写 DOM：回放时每帧都会回调，走 React 状态 + CSS transition 容易掉帧或停在旧值
+  const onPlayback = useCallback((next: PlaybackState | null) => {
+    const fill = fillRef.current;
+    if (fill) {
+      const progress = Math.min(1, Math.max(0, next?.progress ?? 0));
+      fill.style.transform = `scaleX(${progress})`;
+    }
+    setState(next);
+  }, []);
+
+  const resetPlayback = () => {
+    setPlaying(false);
+    onPlayback(null);
+  };
 
   const range = useMemo(() => rangeOf(valueSeries(route.points, mode)), [route.points, mode]);
   const stops = mode === "hr" ? HR_STOPS : mode === "speed" ? SPEED_STOPS : ELE_STOPS;
@@ -40,11 +56,11 @@ export function TrackMapPanel({ route, ghost = null, zoomControls }: Props) {
         // 回放时用单色，免得切到渐变时重建地图丢掉动画
         colorBy={playing ? "sport" : mode}
         playback={playing}
-        onPlayback={setState}
+        onPlayback={onPlayback}
         zoomControls={zoomControls}
       />
 
-      <div className="absolute top-3 right-3 z-[500] flex items-center gap-2">
+      <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
         <span className="rounded-full border border-border/70 bg-card/85 px-2.5 py-1 text-[10.5px] font-semibold text-muted-foreground backdrop-blur">
           着色
         </span>
@@ -68,7 +84,7 @@ export function TrackMapPanel({ route, ghost = null, zoomControls }: Props) {
       </div>
 
       {mode !== "sport" && !playing && range.max > range.min ? (
-        <div className="pointer-events-none absolute inset-x-4 bottom-[74px] z-[500] flex items-center gap-2">
+        <div className="pointer-events-none absolute inset-x-4 bottom-[74px] z-10 flex items-center gap-2">
           <span className="text-[10px] tabular-nums text-foreground/70">
             {Math.round(range.min)}
             {unit}
@@ -82,13 +98,13 @@ export function TrackMapPanel({ route, ghost = null, zoomControls }: Props) {
       ) : null}
 
       {ghost ? (
-        <div className="pointer-events-none absolute top-3 left-3 z-[500] rounded-full border border-border/70 bg-card/85 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground backdrop-blur">
+        <div className="pointer-events-none absolute top-3 left-3 z-10 rounded-full border border-border/70 bg-card/85 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground backdrop-blur">
           虚线 = {ghost.label}
         </div>
       ) : null}
 
       {/* 回放控制条 */}
-      <div className="absolute inset-x-3 bottom-3 z-[500] flex items-center gap-3 rounded-full border border-border/70 bg-card/90 px-3 py-2 backdrop-blur">
+      <div className="absolute inset-x-3 bottom-3 z-10 flex items-center gap-3 rounded-full border border-border/70 bg-card/90 px-3 py-2 backdrop-blur">
         <button
           type="button"
           onClick={() => setPlaying((v) => !v)}
@@ -99,20 +115,25 @@ export function TrackMapPanel({ route, ghost = null, zoomControls }: Props) {
         </button>
         <button
           type="button"
-          onClick={() => {
-            setPlaying(false);
-            setState(null);
-          }}
+          onClick={resetPlayback}
           aria-label="重置回放"
           className="grid size-7 flex-none place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
         >
           <RotateCcw className="size-3.5" />
         </button>
 
-        <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-surface-3">
+        <div
+          className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-surface-3"
+          role="progressbar"
+          aria-label="回放进度"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round((state?.progress ?? 0) * 100)}
+        >
           <span
-            className="absolute inset-y-0 left-0 rounded-full bg-brand transition-[width] duration-100"
-            style={{ width: `${(state?.progress ?? 0) * 100}%` }}
+            ref={fillRef}
+            className="absolute inset-y-0 left-0 w-full origin-left rounded-full bg-brand"
+            style={{ transform: "scaleX(0)" }}
           />
         </div>
 

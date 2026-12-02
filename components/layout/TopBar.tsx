@@ -9,7 +9,7 @@ export function TopBar({ years }: { years: string[] }) {
   return (
     <header
       className={cn(
-        "sticky top-4 z-[1000] mx-auto mt-4 flex w-[min(calc(100%-40px),1440px)] items-center gap-3",
+        "sticky top-4 z-40 mx-auto mt-4 flex w-[min(calc(100%-40px),1440px)] items-center gap-3",
         "rounded-[20px] border border-border/70 bg-card/70 py-2 pr-3 pl-3.5",
         "shadow-[var(--shadow-card)] backdrop-blur-xl backdrop-saturate-150",
         "max-sm:top-2.5 max-sm:mt-2.5 max-sm:w-[calc(100%-24px)] max-sm:gap-2 max-sm:py-2"
