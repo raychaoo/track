@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { cn } from "@/lib/utils";
 import { GlobalFilters } from "./GlobalFilters";
 import { NavTabs } from "./NavTabs";
@@ -33,7 +34,9 @@ export function TopBar({ years }: { years: string[] }) {
       <NavTabs />
 
       <div className="ml-auto flex flex-none items-center gap-2">
-        <GlobalFilters years={years} />
+        <Suspense fallback={null}>
+          <GlobalFilters years={years} />
+        </Suspense>
         <ThemeToggle />
       </div>
     </header>
