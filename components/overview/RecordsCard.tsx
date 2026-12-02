@@ -4,7 +4,7 @@ import type { RecordItem } from "@/lib/data/metrics";
 
 export function RecordsCard({ records }: { records: RecordItem[] }) {
   return (
-    <SurfaceCard title="个人纪录" desc="当前筛选条件下的极值" contentClassName="pt-3 pb-4">
+    <SurfaceCard title="个人纪录" desc="当前筛选条件下的极值" className="h-full" contentClassName="flex flex-1 flex-col pt-3 pb-4">
       <ul className="flex flex-col">
         {records.map((r) => (
           <li key={r.label}>

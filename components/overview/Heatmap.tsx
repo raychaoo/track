@@ -79,44 +79,51 @@ export function Heatmap({ weeks, months, count }: Props) {
       contentClassName="pt-4"
     >
       {mode === "grid" ? (
-        <div className="overflow-x-auto pb-1">
-          <div className="min-w-[720px]">
-            <div className="relative mb-1 ml-6 h-3.5">
-              {monthLabels.map((m) => (
-                <span
-                  key={m.index}
-                  className="absolute top-0 text-[9.5px] whitespace-nowrap text-muted-foreground"
-                  style={{ left: `${m.index * 13}px` }}
-                >
-                  {m.label}
+        <div className="pb-1">
+          <div className="flex gap-2">
+            <div className="grid w-3 flex-none grid-rows-7 gap-[3px] text-[9px] leading-none text-muted-foreground">
+              {WEEKDAY.map((d, i) => (
+                <span key={i} className="flex items-center">
+                  {d}
                 </span>
               ))}
             </div>
-            <div className="flex gap-[3px]">
-              <div className="mr-1 flex w-5 flex-col gap-[3px] pt-[1px]">
-                {WEEKDAY.map((d, i) => (
-                  <span key={i} className="h-[10px] text-[9px] leading-[10px] text-muted-foreground">
-                    {d}
+
+            <div className="min-w-0 flex-1">
+              <div className="relative mb-1 h-3">
+                {monthLabels.map((m) => (
+                  <span
+                    key={m.index}
+                    className="absolute top-0 text-[9.5px] whitespace-nowrap text-muted-foreground"
+                    style={{ left: `${(m.index / weeks.length) * 100}%` }}
+                  >
+                    {m.label}
                   </span>
                 ))}
               </div>
-              {weeks.map((col, ci) => (
-                <div key={ci} className="flex flex-col gap-[3px]">
-                  {col.map((day) => {
-                    const level = heatLevel(day.km);
-                    return (
-                      <span
-                        key={day.date}
-                        title={`${day.date} · ${day.count ? `${formatNumber(day.km, 1)} km / ${day.count} 次` : "无活动"}`}
-                        className={cn(
-                          "size-[10px] rounded-[2.5px] transition-transform hover:scale-125",
-                          LEVEL_CLASS[level]
-                        )}
-                      />
-                    );
-                  })}
-                </div>
-              ))}
+
+              <div
+                className="grid gap-[3px]"
+                style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}
+              >
+                {weeks.map((col, ci) => (
+                  <div key={ci} className="flex flex-col gap-[3px]">
+                    {col.map((day) => {
+                      const level = heatLevel(day.km);
+                      return (
+                        <span
+                          key={day.date}
+                          title={`${day.date} · ${day.count ? `${formatNumber(day.km, 1)} km / ${day.count} 次` : "无活动"}`}
+                          className={cn(
+                            "aspect-square w-full rounded-[3px] transition-transform hover:scale-110",
+                            LEVEL_CLASS[level]
+                          )}
+                        />
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 

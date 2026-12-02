@@ -173,10 +173,10 @@ export default async function TrackPage({
         </div>
       </header>
 
-      <div className="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start gap-3.5 max-lg:grid-cols-1">
+      <div className="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-stretch gap-3.5 max-lg:grid-cols-1">
         <section
           aria-label="轨迹地图"
-          className="relative aspect-[16/11] overflow-hidden rounded-[28px] border border-border/80 shadow-[var(--shadow-card)] max-lg:aspect-[16/10]"
+          className="relative h-full min-h-[420px] overflow-hidden rounded-[28px] border border-border/80 shadow-[var(--shadow-card)] max-lg:min-h-[320px]"
         >
           <TrackMapPanel
             zoomControls
@@ -202,7 +202,7 @@ export default async function TrackPage({
           />
         </section>
 
-        <aside className="rounded-[28px] border border-border/80 bg-card px-5 py-4 shadow-[var(--shadow-card)]">
+        <aside className="flex h-full flex-col rounded-[28px] border border-border/80 bg-card px-5 py-4 shadow-[var(--shadow-card)]">
           <h2 className="text-[15px] font-semibold tracking-[-0.01em]">运动指标</h2>
           <p className="mb-3 text-[11px] text-muted-foreground">移动时间与总耗时分别统计</p>
 
@@ -273,14 +273,14 @@ export default async function TrackPage({
         />
       </div>
 
-      <div id="compare" className="mt-3.5 grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] items-start gap-3.5 max-lg:grid-cols-1">
-        <section className="rounded-[28px] border border-border/80 bg-card px-[22px] py-4 shadow-[var(--shadow-card)]">
+      <div id="compare" className="mt-3.5 grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] items-stretch gap-3.5 max-lg:grid-cols-1">
+        <section className="flex h-full flex-col rounded-[28px] border border-border/80 bg-card px-[22px] py-4 shadow-[var(--shadow-card)]">
           <h2 className="text-[15px] font-semibold tracking-[-0.01em]">分段明细</h2>
           <p className="mb-3 text-[11px] text-muted-foreground">按整公里切分，条形长度 = 该段速度</p>
           <SplitsTable splits={splits} />
         </section>
 
-        <section className="rounded-[28px] border border-border/80 bg-card px-[22px] py-4 shadow-[var(--shadow-card)]">
+        <section className="flex h-full flex-col rounded-[28px] border border-border/80 bg-card px-[22px] py-4 shadow-[var(--shadow-card)]">
           <div className="flex items-baseline justify-between">
             <h2 className="text-[15px] font-semibold tracking-[-0.01em]">同路线对比</h2>
             <span className="text-[10px] text-muted-foreground">

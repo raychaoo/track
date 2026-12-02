@@ -135,9 +135,13 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
 
       <div className="mt-4 grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-3.5 max-lg:grid-cols-1">
         <YearChart rows={yearRows} />
-        <div className="flex flex-col gap-3.5">
-          <SportCard shares={sportShare} total={stats.totalDistance} />
-          <RecordsCard records={records} />
+        <div className="flex h-full min-h-0 flex-col gap-3.5">
+          <div className="min-h-0 flex-1">
+            <SportCard shares={sportShare} total={stats.totalDistance} />
+          </div>
+          <div className="min-h-0 flex-1">
+            <RecordsCard records={records} />
+          </div>
         </div>
       </div>
 

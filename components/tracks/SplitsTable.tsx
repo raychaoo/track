@@ -1,7 +1,7 @@
 import type { Split } from "@/lib/data/splits";
 import { formatSplitTime } from "@/lib/data/splits";
 
-export function SplitsTable({ splits, limit = 10 }: { splits: Split[]; limit?: number }) {
+export function SplitsTable({ splits, limit = 14 }: { splits: Split[]; limit?: number }) {
   if (!splits.length) return null;
 
   const maxSpeed = Math.max(1, ...splits.map((s) => s.speed));
