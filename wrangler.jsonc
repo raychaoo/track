@@ -4,6 +4,15 @@
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
+  // 线上入口：自定义域名 track.raychaooo.com（DNS 记录与证书由 Workers 自动创建）。
+  // workers_dev 保留为 true，用于首次部署后直接用 *.workers.dev 兜底访问与排查。
+  "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "track.raychaooo.com",
+      "custom_domain": true
+    }
+  ],
   "vars": {
     "TRACK_DB": "d1"
   },
@@ -15,7 +24,7 @@
     {
       "binding": "DB",
       "database_name": "track-db",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_id": "2e271bf2-9040-470c-80ab-48108019e65a",
       "migrations_dir": "migrations"
     }
   ],

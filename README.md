@@ -77,3 +77,17 @@ docs/                架构、路线图、海报备忘等
 - 主题 `html[data-theme="dark"]`，Tailwind 侧用 `dark:` 变体（`@custom-variant` 桥接）。
 - 设计 token 全是 CSS 变量（`--background` / `--brand` / `--cycling` …），在 `@theme inline` 里映射成 Tailwind 颜色。
 - 站点公开只读，写入路径一律先过 `guardAdmin()`。
+
+## 部署
+
+线上地址：**https://track.raychaooo.com**（自定义域名），兜底 https://track.raychao11221.workers.dev。
+
+- Worker 名 `track`，配置见 `wrangler.jsonc`：D1 `track-db`、R2 `track-photos`、`TRACK_DB=d1`、路由 `track.raychaooo.com`。
+- 本地手动发布：`npm run cf:deploy`（构建 + 部署）。
+- 自动发布：push 到 `main` 触发 `.github/workflows/deploy.yml`。仓库需配置两个 secrets：
+  `CLOUDFLARE_API_TOKEN`（含 Workers Scripts:Edit / D1:Edit / Account Settings:Read）与 `CLOUDFLARE_ACCOUNT_ID`。
+- 数据库：schema 用 `npx wrangler d1 migrations apply track-db --remote`；
+  种子数据用 `node scripts/seed-d1.mjs` 生成 `data/seed.sql`，再
+  `npx wrangler d1 execute track-db --remote --file=data/seed.sql`（**不要**在 SQL 里加 `BEGIN/COMMIT`，远端 D1 会拒绝）。
+- 线上 secrets：`ADMIN_TOKEN`（`/import` 登录口令）、`SESSION_SECRET`（签名 cookie），用 `npx wrangler secret put <NAME>` 写入。
+- `NEXT_PUBLIC_GISCUS_*` 在构建期内联，CI 里已在 workflow 的 `env` 中给出。

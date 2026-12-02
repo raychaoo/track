@@ -22,8 +22,8 @@ const num = (v) => (v === null || v === undefined || !Number.isFinite(Number(v))
 
 const lines = [
   `-- generated ${new Date().toISOString()} · ${activities.length} activities`,
-  "PRAGMA foreign_keys = OFF;",
-  "BEGIN;",
+  // 不包 BEGIN/COMMIT：远端 D1 的执行接口会拒绝显式事务语句
+  // （D1 每批导入自身保证原子性），包上会直接报错。
 ];
 
 for (const a of activities) {
@@ -78,7 +78,7 @@ for (const a of activities) {
   }
 }
 
-lines.push("COMMIT;", "");
+lines.push("");
 
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, lines.join("\n"));
