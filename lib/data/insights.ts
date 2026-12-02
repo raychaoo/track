@@ -15,7 +15,22 @@ export function efSeries(
   sport: Sport,
   months = 8
 ): { points: EfPoint[]; latest: number; deltaPct: number } {
-  const sub = list.filter((a) => a.sport === sport && (a.avgHr ?? 0) > 0 && (a.avgSpeedKmh ?? 0) > 0);
+  const pool = list.filter(
+    (a) => a.sport === sport && (a.avgHr ?? 0) > 0 && (a.avgSpeedKmh ?? 0) > 0
+  );
+
+  // EF 只在「同一条路线」之间可比：按地点 + 取整里程分组，保留重复 ≥3 次的组
+  const cohorts = new Map<string, typeof pool>();
+  for (const a of pool) {
+    const key = `${a.location ?? "?"}|${Math.round(a.distanceKm)}`;
+    const bucket = cohorts.get(key) ?? [];
+    bucket.push(a);
+    cohorts.set(key, bucket);
+  }
+  const sub = [...cohorts.values()]
+    .filter((group) => group.length >= 3)
+    .flat();
+
   const keys = [...new Set(sub.map((a) => a.startedAt.slice(0, 7)))].sort().slice(-months);
 
   const points = keys.map((key) => {

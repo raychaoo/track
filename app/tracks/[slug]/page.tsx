@@ -2,16 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Comments } from "@/components/comments/Comments";
-import { TrackMapPanel } from "@/components/tracks/TrackMapPanel";
 import { ActivitySwitcher } from "@/components/tracks/ActivitySwitcher";
+import { EditActivityButton } from "@/components/tracks/EditActivityButton";
 import { ProfileChart } from "@/components/tracks/ProfileChart";
 import { SplitsTable } from "@/components/tracks/SplitsTable";
+import { TrackMapPanel } from "@/components/tracks/TrackMapPanel";
 import { WeatherLine } from "@/components/tracks/WeatherLine";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { isAdmin } from "@/lib/auth/guard";
 import { getStore } from "@/lib/db";
 import { hrZones } from "@/lib/data/insights";
-import { computeSplits } from "@/lib/data/splits";
+import { compareAtKm, findSameRoute } from "@/lib/data/sameRoute";
+import { computeSplits, formatSplitTime } from "@/lib/data/splits";
 import {
   formatClock,
   formatDate,
@@ -19,8 +22,10 @@ import {
   formatNumber,
   SPORT_LABEL,
 } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 type Params = Promise<{ slug: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export const dynamic = "force-dynamic";
 
@@ -41,14 +46,48 @@ const SPORT_BADGE: Record<string, string> = {
   other: "text-other border-other/30",
 };
 
-export default async function TrackPage({ params }: { params: Params }) {
+function first(v: string | string[] | undefined) {
+  return Array.isArray(v) ? v[0] : v;
+}
+
+export default async function TrackPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
   const { slug } = await params;
+  const sp = await searchParams;
+  const ghostSlug = first(sp.ghost) ?? null;
+
   const store = await getStore();
-  const [activity, all] = await Promise.all([store.getBySlug(slug), store.listSummaries()]);
+  const [activity, all, routes, admin] = await Promise.all([
+    store.getBySlug(slug),
+    store.listSummaries(),
+    store.listRoutes(),
+    isAdmin(),
+  ]);
   if (!activity) notFound();
 
-  const zones = hrZones([{ points: activity.route.points, durationSec: activity.durationSec }]);
+  const current = {
+    slug: activity.slug,
+    title: activity.title,
+    sport: activity.sport,
+    startedAt: activity.startedAt,
+    distanceKm: activity.distanceKm,
+    points: activity.route.points,
+  };
+
+  const matches = findSameRoute(routes, current);
+  const ghost = ghostSlug ? routes.find((r) => r.slug === ghostSlug) ?? null : null;
+  const compare = ghost ? compareAtKm(activity.route.points, ghost.points, 5) : [];
+
+  const zones = hrZones([
+    { points: activity.route.points, durationSec: activity.durationSec },
+  ]);
   const zoneTotal = zones.reduce((s, z) => s + z.pct, 0) || 1;
+  const splits = computeSplits(activity.route.points);
 
   const tiles = [
     { label: "活动距离", value: activity.distanceKm.toFixed(2), unit: "km" },
@@ -111,11 +150,26 @@ export default async function TrackPage({ params }: { params: Params }) {
 
         <div className="flex flex-none flex-wrap items-center justify-end gap-2 max-lg:w-full max-lg:justify-start">
           <ActivitySwitcher current={activity.slug} options={options} />
+          {admin ? (
+            <EditActivityButton
+              slug={activity.slug}
+              title={activity.title}
+              location={activity.location}
+              notes={activity.notes}
+            />
+          ) : null}
           <Button asChild variant="outline" className="rounded-full">
             <a href={`/api/tracks/${activity.slug}/gpx`} download>
               导出 GPX
             </a>
           </Button>
+          {matches.length ? (
+            <Button asChild className="rounded-full">
+              <a href={ghost ? `/tracks/${activity.slug}#compare` : `/tracks/${activity.slug}?ghost=${matches[0].slug}#compare`}>
+                轨迹对比
+              </a>
+            </Button>
+          ) : null}
         </div>
       </header>
 
@@ -132,10 +186,20 @@ export default async function TrackPage({ params }: { params: Params }) {
               title: activity.title,
               points: activity.route.points,
             }}
+            ghost={
+              ghost
+                ? {
+                    route: {
+                      slug: ghost.slug,
+                      sport: ghost.sport,
+                      title: ghost.title,
+                      points: ghost.points,
+                    },
+                    label: `${ghost.startedAt.slice(5, 10)} ${ghost.title}`,
+                  }
+                : null
+            }
           />
-          <span className="absolute bottom-3 left-4 z-[500] rounded-full border border-border/70 bg-card/85 px-2.5 py-1 text-[10.5px] font-medium text-muted-foreground backdrop-blur">
-            {activity.route.points.length} 个轨迹点 · GCJ-02 纠偏
-          </span>
         </section>
 
         <aside className="rounded-[28px] border border-border/80 bg-card px-5 py-4 shadow-[var(--shadow-card)]">
@@ -190,7 +254,7 @@ export default async function TrackPage({ params }: { params: Params }) {
                     />
                   </span>
                   <span className="text-right text-[10px] font-semibold tabular-nums">
-                    {(zone.pct / zoneTotal * 100).toFixed(0)}%
+                    {((zone.pct / zoneTotal) * 100).toFixed(0)}%
                   </span>
                 </li>
               ))}
@@ -209,19 +273,108 @@ export default async function TrackPage({ params }: { params: Params }) {
         />
       </div>
 
-      <div className="mt-3.5 grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] items-start gap-3.5 max-lg:grid-cols-1">
+      <div id="compare" className="mt-3.5 grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] items-start gap-3.5 max-lg:grid-cols-1">
         <section className="rounded-[28px] border border-border/80 bg-card px-[22px] py-4 shadow-[var(--shadow-card)]">
           <h2 className="text-[15px] font-semibold tracking-[-0.01em]">分段明细</h2>
           <p className="mb-3 text-[11px] text-muted-foreground">按整公里切分，条形长度 = 该段速度</p>
-          <SplitsTable splits={computeSplits(activity.route.points)} />
+          <SplitsTable splits={splits} />
         </section>
 
         <section className="rounded-[28px] border border-border/80 bg-card px-[22px] py-4 shadow-[var(--shadow-card)]">
-          <h2 className="text-[15px] font-semibold tracking-[-0.01em]">路线对比</h2>
-          <p className="mb-3 text-[11px] text-muted-foreground">同路线历史记录（起点 ≤600m、距离 ±15%）</p>
-          <p className="rounded-2xl bg-secondary/60 px-4 py-6 text-center text-[11.5px] text-muted-foreground">
-            同路线匹配与幽灵配速下一步接入
-          </p>
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em]">同路线对比</h2>
+            <span className="text-[10px] text-muted-foreground">
+              {matches.length} 条匹配 · 起点 ≤600m / 距离 ±15%
+            </span>
+          </div>
+          <p className="mb-3 text-[11px] text-muted-foreground">点击一条作为幽灵，地图上会叠出虚线</p>
+
+          {matches.length ? (
+            <ul className="flex flex-col gap-1">
+              {matches.slice(0, 6).map((m) => {
+                const active = ghost?.slug === m.slug;
+                const delta = m.durationSec - activity.durationSec;
+                return (
+                  <li key={m.slug}>
+                    <Link
+                      href={active ? `/tracks/${activity.slug}#compare` : `/tracks/${activity.slug}?ghost=${m.slug}#compare`}
+                      className={cn(
+                        "group flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition-colors",
+                        active ? "bg-[var(--brand-soft)]/60" : "hover:bg-secondary/60"
+                      )}
+                    >
+                      <span className="w-[54px] flex-none text-[10.5px] tabular-nums text-muted-foreground">
+                        {m.date.slice(5)}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-[12px] font-semibold">
+                        {m.title}
+                      </span>
+                      <span className="flex-none text-[10.5px] tabular-nums text-muted-foreground">
+                        {m.distanceKm.toFixed(1)} km
+                      </span>
+                      <span
+                        className={cn(
+                          "w-[62px] flex-none text-right text-[11px] font-semibold tabular-nums",
+                          delta < 0 ? "text-hiking" : "text-[var(--brand-ink)]"
+                        )}
+                      >
+                        {delta < 0 ? "快" : "慢"} {formatSplitTime(Math.abs(delta))}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="rounded-2xl bg-secondary/60 px-4 py-6 text-center text-[11.5px] text-muted-foreground">
+              还没有同路线的其他记录（起点 ≤600m、距离误差 ±15%、同运动类型）
+            </p>
+          )}
+
+          {ghost && compare.length ? (
+            <div className="mt-3 border-t border-border/60 pt-3">
+              <div className="mb-2 flex items-baseline justify-between text-[10.5px] text-muted-foreground">
+                <span>每 5km 用时差（左 = 更快）</span>
+                <span>
+                  幽灵 {ghost.startedAt.slice(5, 10)} · {formatNumber(ghost.distanceKm, 1)} km
+                </span>
+              </div>
+              <ul className="flex flex-col gap-1">
+                {compare.slice(0, 10).map((mark) => {
+                  const delta = mark.deltaSec ?? 0;
+                  const width = Math.min(50, (Math.abs(delta) / 120) * 50);
+                  return (
+                    <li
+                      key={mark.km}
+                      className="grid grid-cols-[44px_minmax(0,1fr)_70px] items-center gap-2 text-[10.5px] tabular-nums"
+                    >
+                      <span className="text-muted-foreground">{mark.km} km</span>
+                      <span className="relative h-2 rounded-full bg-surface-3">
+                        <span className="absolute inset-y-0 left-1/2 w-px bg-border" />
+                        <span
+                          className="absolute inset-y-0 rounded-full"
+                          style={{
+                            width: `${width}%`,
+                            left: delta < 0 ? `${50 - width}%` : "50%",
+                            background: delta < 0 ? "var(--hiking)" : "var(--brand)",
+                          }}
+                        />
+                      </span>
+                      <span
+                        className={cn(
+                          "text-right font-semibold",
+                          delta < 0 ? "text-hiking" : "text-[var(--brand-ink)]"
+                        )}
+                      >
+                        {delta < 0 ? "−" : "+"}
+                        {formatSplitTime(Math.abs(delta))}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
         </section>
       </div>
 

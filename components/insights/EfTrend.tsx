@@ -147,7 +147,7 @@ export function EfTrend({ series }: { series: EfSeriesInput[] }) {
             </span>
           ))}
         </div>
-        <span className="text-[10px] text-muted-foreground">按月聚合 · 环比上月</span>
+        <span className="text-[10px] text-muted-foreground">仅同路线重复 ≥3 次 · 按月聚合 · 环比上月</span>
       </div>
     </SurfaceCard>
   );
