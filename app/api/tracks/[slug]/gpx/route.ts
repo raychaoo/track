@@ -17,9 +17,18 @@ function esc(value: string): string {
  */
 function buildGpx(
   activity: NonNullable<Awaited<ReturnType<Awaited<ReturnType<typeof getStore>>["getBySlug"]>>>,
-  opts: { hr: boolean; time: boolean }
+  opts: { hr: boolean; time: boolean; fuzz: boolean }
 ): string {
-  const points = activity.route.points;
+  let points = activity.route.points;
+  if (opts.fuzz && points.length > 4) {
+    const total = points.at(-1)?.[4] ?? 0;
+    const margin = 0.2; // 起终点各裁掉 200m
+    points = points.filter((p) => {
+      const km = p[4];
+      return km !== null && km >= margin && km <= total - margin;
+    });
+    if (points.length < 2) points = activity.route.points;
+  }
   const start = new Date(activity.startedAt).getTime();
   const stepMs = points.length > 1 ? (activity.durationSec * 1000) / (points.length - 1) : 0;
 
@@ -46,8 +55,7 @@ function buildGpx(
      xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">
   <metadata>
     <name>${esc(activity.title)}</name>
-    <time>${new Date(activity.startedAt).toISOString()}</time>
-  </metadata>
+${opts.time ? `    <time>${new Date(activity.startedAt).toISOString()}</time>\n` : ""}  </metadata>
   <trk>
     <name>${esc(activity.title)}</name>
     <type>${activity.sport}</type>
@@ -72,8 +80,9 @@ export async function GET(
   const url = new URL(request.url);
   const hr = url.searchParams.get("hr") !== "0";
   const time = url.searchParams.get("time") !== "0";
+  const fuzz = url.searchParams.get("fuzz") === "1";
 
-  const gpx = buildGpx(activity, { hr, time });
+  const gpx = buildGpx(activity, { hr, time, fuzz });
   return new Response(gpx, {
     headers: {
       "Content-Type": "application/gpx+xml; charset=utf-8",

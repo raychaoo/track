@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { Comments } from "@/components/comments/Comments";
 import { ActivitySwitcher } from "@/components/tracks/ActivitySwitcher";
 import { EditActivityButton } from "@/components/tracks/EditActivityButton";
+import { ExportDialog } from "@/components/tracks/ExportDialog";
+import { PosterDialog } from "@/components/tracks/PosterDialog";
 import { ProfileChart } from "@/components/tracks/ProfileChart";
 import { SplitsTable } from "@/components/tracks/SplitsTable";
 import { TrackMapPanel } from "@/components/tracks/TrackMapPanel";
@@ -158,11 +160,21 @@ export default async function TrackPage({
               notes={activity.notes}
             />
           ) : null}
-          <Button asChild variant="outline" className="rounded-full">
-            <a href={`/api/tracks/${activity.slug}/gpx`} download>
-              导出 GPX
-            </a>
-          </Button>
+          <ExportDialog slug={activity.slug} hasHr={(activity.maxHr ?? 0) > 0} />
+          <PosterDialog
+            slug={activity.slug}
+            input={{
+              title: activity.title,
+              sportLabel: SPORT_LABEL[activity.sport],
+              date: activity.startedAt.slice(0, 10),
+              location: activity.location,
+              distanceKm: activity.distanceKm,
+              durationLabel: formatDuration(activity.durationSec),
+              elevationM: activity.elevationGainM ?? 0,
+              avgSpeedKmh: activity.avgSpeedKmh ?? 0,
+              routePath: activity.route.preview,
+            }}
+          />
           {matches.length ? (
             <Button asChild className="rounded-full">
               <a href={ghost ? `/tracks/${activity.slug}#compare` : `/tracks/${activity.slug}?ghost=${matches[0].slug}#compare`}>
