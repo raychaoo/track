@@ -8,6 +8,8 @@ export type TrackPoint = [
   hr: number | null,
   /** 距起点的累计公里数 */
   km: number | null,
+  /** 距起点的秒数（用于分段 / 回放 / 速度着色） */
+  sec: number | null,
 ];
 
 export interface RouteBounds {

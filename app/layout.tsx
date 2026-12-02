@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { TopBar } from "@/components/layout/TopBar";
+import { getStore } from "@/lib/db";
+import { listYears } from "@/lib/data/stats";
 
 export const metadata: Metadata = {
   title: {
@@ -38,14 +40,17 @@ const themeScript = `
 })();
 `;
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // 顶栏的年份筛选需要全量年份
+  const [all] = await Promise.all([(await getStore()).listSummaries()]);
+  const years = listYears(all);
   return (
     <html lang="zh-CN" data-theme="light" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
-        <TopBar />
+        <TopBar years={years} />
         <main className="mx-auto w-[min(calc(100%-40px),1440px)] pb-24 max-sm:w-[calc(100%-24px)] max-sm:pb-14">
           {children}
         </main>

@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Comments } from "@/components/comments/Comments";
-import { TrackMap } from "@/components/map/TrackMap";
+import { TrackMapPanel } from "@/components/tracks/TrackMapPanel";
 import { ActivitySwitcher } from "@/components/tracks/ActivitySwitcher";
 import { ProfileChart } from "@/components/tracks/ProfileChart";
+import { SplitsTable } from "@/components/tracks/SplitsTable";
 import { WeatherLine } from "@/components/tracks/WeatherLine";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getStore } from "@/lib/db";
 import { hrZones } from "@/lib/data/insights";
+import { computeSplits } from "@/lib/data/splits";
 import {
   formatClock,
   formatDate,
@@ -122,22 +124,15 @@ export default async function TrackPage({ params }: { params: Params }) {
           aria-label="轨迹地图"
           className="relative aspect-[16/11] overflow-hidden rounded-[28px] border border-border/80 shadow-[var(--shadow-card)] max-lg:aspect-[16/10]"
         >
-          <TrackMap
-            routes={[
-              {
-                slug: activity.slug,
-                sport: activity.sport,
-                title: activity.title,
-                points: activity.route.points,
-              },
-            ]}
-            variant="single"
+          <TrackMapPanel
             zoomControls
+            route={{
+              slug: activity.slug,
+              sport: activity.sport,
+              title: activity.title,
+              points: activity.route.points,
+            }}
           />
-          <div className="pointer-events-none absolute top-3 right-3 z-[500] flex gap-1 rounded-full border border-border/70 bg-card/85 px-2.5 py-1 text-[10.5px] font-semibold backdrop-blur">
-            <span className="text-foreground/80">单色</span>
-            <span className="text-muted-foreground">· 高德底图</span>
-          </div>
           <span className="absolute bottom-3 left-4 z-[500] rounded-full border border-border/70 bg-card/85 px-2.5 py-1 text-[10.5px] font-medium text-muted-foreground backdrop-blur">
             {activity.route.points.length} 个轨迹点 · GCJ-02 纠偏
           </span>
@@ -212,6 +207,22 @@ export default async function TrackPage({ params }: { params: Params }) {
           avgHr={activity.avgHr}
           avgSpeed={activity.avgSpeedKmh}
         />
+      </div>
+
+      <div className="mt-3.5 grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] items-start gap-3.5 max-lg:grid-cols-1">
+        <section className="rounded-[28px] border border-border/80 bg-card px-[22px] py-4 shadow-[var(--shadow-card)]">
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em]">分段明细</h2>
+          <p className="mb-3 text-[11px] text-muted-foreground">按整公里切分，条形长度 = 该段速度</p>
+          <SplitsTable splits={computeSplits(activity.route.points)} />
+        </section>
+
+        <section className="rounded-[28px] border border-border/80 bg-card px-[22px] py-4 shadow-[var(--shadow-card)]">
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em]">路线对比</h2>
+          <p className="mb-3 text-[11px] text-muted-foreground">同路线历史记录（起点 ≤600m、距离 ±15%）</p>
+          <p className="rounded-2xl bg-secondary/60 px-4 py-6 text-center text-[11.5px] text-muted-foreground">
+            同路线匹配与幽灵配速下一步接入
+          </p>
+        </section>
       </div>
 
       <Comments term={activity.slug} />

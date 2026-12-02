@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Heatmap } from "@/components/overview/Heatmap";
 import { InsightStrip } from "@/components/overview/InsightStrip";
 import { Ledger } from "@/components/overview/Ledger";
-import { FilterBar } from "@/components/overview/FilterBar";
 import { FootprintCard } from "@/components/overview/FootprintCard";
 import { RecordsCard } from "@/components/overview/RecordsCard";
 import { SportCard } from "@/components/overview/SportCard";
@@ -133,8 +132,6 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
       <KpiPanel stats={stats} series={series} scopeLabel={scopeLabel} />
 
       <InsightStrip efNow={efNow} efAll={efAll} load={load} explore={explore} />
-
-      <FilterBar years={years} year={year} sport={sport} />
 
       <div className="mt-4 grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-3.5 max-lg:grid-cols-1">
         <YearChart rows={yearRows} />

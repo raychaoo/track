@@ -4,14 +4,15 @@ import { useEffect, useMemo, useRef } from "react";
 import type { Map as LeafletMap, Polyline } from "leaflet";
 import { AMAP_TILE, wgs84ToGcj02 } from "@/lib/map/gcj02";
 import { focusBounds } from "@/lib/map/geo";
+import { segmentColor, valueRange, type ColorMode } from "@/lib/map/color";
+import type { TrackPoint } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export interface MapRoute {
   slug: string;
   sport: string;
   title?: string;
-  /** [lat, lon, ele, hr, km] */
-  points: [number, number, number | null, number | null, number | null][];
+  points: TrackPoint[];
 }
 
 const COLOR: Record<string, string> = {
@@ -25,10 +26,11 @@ interface Props {
   /** multi：全部轨迹叠加，细线；single：单条，粗线 */
   variant?: "multi" | "single";
   className?: string;
-  /** 单条路线时给一个高亮色（默认按运动类型） */
   activeSlug?: string | null;
   onSelect?: (slug: string) => void;
   zoomControls?: boolean;
+  /** sport：按运动类型单色；ele / hr：按数值渐变 */
+  colorBy?: ColorMode;
 }
 
 export function TrackMap({
@@ -38,15 +40,17 @@ export function TrackMap({
   activeSlug = null,
   onSelect,
   zoomControls = false,
+  colorBy = "sport",
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const layersRef = useRef<Map<string, Polyline>>(new Map());
-  // 初始视野只框住主体路线，离群的异地样本仍然画出来，但不把地图缩到全国
-  const focusRoutes = useMemo(() => focusBounds(routes), [routes]);
-  // 事件回调放 ref，避免每次父组件重渲染都重建地图
+  // 事件回调放 ref，避免父组件重渲染时重建地图
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+
+  // 初始视野只框住主体路线，异地样本仍然画出来，但不把地图缩到全国
+  const focusRoutes = useMemo(() => focusBounds(routes), [routes]);
 
   useEffect(() => {
     let disposed = false;
@@ -64,27 +68,67 @@ export function TrackMap({
       });
       mapRef.current = map;
 
+      // 先把视野定下来再叠图层。否则 canvas 渲染器会在没有 viewport 时裁剪，
+      // 抛 Bounds.intersects(undefined)。
+      const focusSlugs = new Set(focusRoutes.map((r) => r.slug));
+      const toLatLngs = (r: MapRoute) =>
+        r.points.map((p) => wgs84ToGcj02(p[0], p[1]) as [number, number]);
+
+      const focusLatLngs = routes
+        .filter((r) => r.points.length > 0 && focusSlugs.has(r.slug))
+        .map(toLatLngs);
+      const initialLatLngs = focusLatLngs.length
+        ? focusLatLngs
+        : routes.filter((r) => r.points.length > 0).map(toLatLngs);
+
+      if (initialLatLngs.length) {
+        map.fitBounds(L.latLngBounds(initialLatLngs.flat() as [number, number][]), {
+          padding: [26, 26],
+          maxZoom: variant === "single" ? 15 : 13,
+          animate: false,
+        });
+      } else {
+        map.setView([22.54, 114.06], 11, { animate: false });
+      }
+
       L.tileLayer(AMAP_TILE, {
         subdomains: ["1", "2", "3", "4"],
         maxZoom: 18,
         className: "track-tiles",
       }).addTo(map);
 
-      const bounds = L.latLngBounds([]);
-      const focusSlugs = new Set(focusRoutes.map((r) => r.slug));
-
       for (const route of routes) {
         if (!route.points.length) continue;
-        const latlngs = route.points.map((p) => wgs84ToGcj02(p[0], p[1]) as [number, number]);
+        const latlngs = toLatLngs(route);
         const isActive = activeSlug === route.slug;
         const weight = variant === "single" ? 4 : isActive ? 3.5 : 2.5;
-        const line = L.polyline(latlngs, {
-          color: COLOR[route.sport] ?? COLOR.other,
-          weight,
-          opacity: variant === "single" ? 0.95 : isActive ? 1 : 0.85,
-          lineJoin: "round",
-          lineCap: "round",
-        }).addTo(map);
+        let line: Polyline;
+
+        if (colorBy !== "sport" && variant === "single") {
+          // 按数值着色：Leaflet 不支持逐顶点颜色，只能逐段画
+          const range = valueRange(route.points, colorBy);
+          const group = L.layerGroup().addTo(map);
+          for (let i = 1; i < route.points.length; i += 1) {
+            const a = latlngs[i - 1];
+            const b = latlngs[i];
+            if (Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9) continue;
+            L.polyline([a, b], {
+              color: segmentColor(route.points[i], colorBy, range, route.sport),
+              weight: weight + 0.5,
+              opacity: 0.98,
+              lineCap: "round",
+            }).addTo(group);
+          }
+          line = L.polyline(latlngs, { color: "#000", weight: 14, opacity: 0 }).addTo(map);
+        } else {
+          line = L.polyline(latlngs, {
+            color: COLOR[route.sport] ?? COLOR.other,
+            weight,
+            opacity: variant === "single" ? 0.95 : isActive ? 1 : 0.85,
+            lineJoin: "round",
+            lineCap: "round",
+          }).addTo(map);
+        }
 
         if (onSelectRef.current) {
           line.on("click", () => onSelectRef.current?.(route.slug));
@@ -93,16 +137,8 @@ export function TrackMap({
         }
 
         layersRef.current.set(route.slug, line);
-        if (focusSlugs.has(route.slug)) bounds.extend(line.getBounds());
       }
 
-      if (bounds.isValid()) {
-        map.fitBounds(bounds, { padding: [26, 26], maxZoom: variant === "single" ? 15 : 13 });
-      } else {
-        map.setView([22.54, 114.06], 11);
-      }
-
-      // 容器尺寸在 RSC 首屏后可能还在变，再校一次
       setTimeout(() => map.invalidateSize(), 120);
     })();
 
@@ -113,7 +149,7 @@ export function TrackMap({
       mapRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [colorBy]);
 
   return (
     <div

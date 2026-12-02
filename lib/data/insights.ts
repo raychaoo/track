@@ -1,6 +1,6 @@
 import { HR_CONFIG } from "@/lib/config";
 import { computeEf, computeTrimp } from "@/lib/data/metrics";
-import type { ActivitySummary, Sport } from "@/lib/types";
+import type { ActivitySummary, Sport, TrackPoint } from "@/lib/types";
 
 export interface EfPoint {
   key: string;
@@ -108,7 +108,7 @@ export function hrZoneDefs() {
  */
 export function hrZones(
   routes: {
-    points: [number, number, number | null, number | null, number | null][];
+    points: TrackPoint[];
     durationSec: number;
   }[]
 ): HrZone[] {

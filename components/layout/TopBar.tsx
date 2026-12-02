@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { GlobalFilters } from "./GlobalFilters";
 import { NavTabs } from "./NavTabs";
 import { ThemeToggle } from "./ThemeToggle";
 
-export function TopBar() {
+export function TopBar({ years }: { years: string[] }) {
   return (
     <header
       className={cn(
@@ -32,6 +33,7 @@ export function TopBar() {
       <NavTabs />
 
       <div className="ml-auto flex flex-none items-center gap-2">
+        <GlobalFilters years={years} />
         <ThemeToggle />
       </div>
     </header>

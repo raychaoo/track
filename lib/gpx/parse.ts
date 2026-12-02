@@ -59,15 +59,19 @@ export function parseGpx(xml: string, fileName = "track.gpx"): ParsedGpx {
 
   const points: TrackPoint[] = [];
   let km = 0;
+  const t0 = raw.find((r) => r.time)?.time ? new Date(raw.find((r) => r.time)!.time!).getTime() : null;
   for (let i = 0; i < raw.length; i += 1) {
     if (i > 0) km += haversineKm(raw[i - 1].lat, raw[i - 1].lon, raw[i].lat, raw[i].lon);
     const ele = raw[i].ele;
+    const t = raw[i].time ? new Date(raw[i].time!).getTime() : null;
+    const sec = t0 !== null && t !== null ? Math.max(0, Math.round((t - t0) / 1000)) : null;
     points.push([
       Math.round(raw[i].lat * 1e5) / 1e5,
       Math.round(raw[i].lon * 1e5) / 1e5,
       ele === null ? null : Math.round(ele),
       raw[i].hr,
       Math.round(km * 1000) / 1000,
+      sec,
     ]);
   }
 

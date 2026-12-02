@@ -56,7 +56,8 @@ function toTrackPoint(p) {
   const ele = typeof p[2] === "number" ? Math.round(p[2]) : null;
   const hr = typeof p[3] === "number" ? Math.round(p[3]) : null;
   const km = typeof p[5] === "number" ? Math.round(p[5] * 1000) / 1000 : null;
-  return [lat, lon, ele, hr, km];
+  const sec = typeof p[6] === "number" ? Math.round(p[6]) : null;
+  return [lat, lon, ele, hr, km, sec];
 }
 
 function buildPreview(points) {
@@ -137,6 +138,22 @@ function round(v, digits) {
   if (typeof v !== "number" || !Number.isFinite(v)) return null;
   const f = 10 ** digits;
   return Math.round(v * f) / f;
+}
+
+// 保留上一次已经回填好的天气，避免重跑 seed 时丢掉
+const previousWeather = new Map();
+const prevPath = path.join(root, "data", "seed.json");
+if (fs.existsSync(prevPath)) {
+  try {
+    const prev = JSON.parse(fs.readFileSync(prevPath, "utf8"));
+    for (const a of prev.activities ?? []) {
+      if (a.weather) previousWeather.set(a.id, a.weather);
+    }
+  } catch {}
+}
+for (const a of activities) {
+  const w = previousWeather.get(a.id);
+  if (w) a.weather = w;
 }
 
 const outDir = path.join(root, "data");
