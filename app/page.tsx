@@ -99,10 +99,14 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
   }));
 
   const scopeLabel = year ? `${year} 年度里程` : "累计里程 · 全部活动";
-  const range = `${years.at(-1)} – ${years[0]}`;
-  const badge = `${year ?? range} ${year ? "年度统计" : "全量总览"} · ${
-    sport === "all" ? "全运动类型" : SPORT_LABEL[sport]
-  }`;
+  // 没有任何活动时 years 为空，直接拼模板会渲染出 "undefined – undefined"。
+  const range = years.length > 1 ? `${years.at(-1)} – ${years[0]}` : (years[0] ?? "");
+  const badge =
+    all.length === 0
+      ? "暂无活动记录 · 导入 GPX 开始累积"
+      : `${year ?? range} ${year ? "年度统计" : "全量总览"} · ${
+          sport === "all" ? "全运动类型" : SPORT_LABEL[sport]
+        }`;
 
   return (
     <div className="pt-6 max-sm:pt-[18px]">
