@@ -35,16 +35,25 @@ function buildGpx(
   const trkpts = points
     .map((point, i) => {
       const [lat, lon, ele, hr] = point;
+      const power = point[6] ?? null;
+      const cadence = point[7] ?? null;
       const parts = [`<trkpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}">`];
       if (ele !== null) parts.push(`<ele>${ele}</ele>`);
       if (opts.time) {
         parts.push(`<time>${new Date(start + stepMs * i).toISOString()}</time>`);
       }
-      if (opts.hr && hr !== null) {
-        parts.push(
-          `<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>${hr}</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions>`
-        );
-      }
+      const trackPointExt: string[] = [];
+      if (opts.hr && hr !== null) trackPointExt.push(`<gpxtpx:hr>${hr}</gpxtpx:hr>`);
+      if (cadence !== null) trackPointExt.push(`<gpxtpx:cad>${cadence}</gpxtpx:cad>`);
+      const extensions = [
+        trackPointExt.length
+          ? `<gpxtpx:TrackPointExtension>${trackPointExt.join("")}</gpxtpx:TrackPointExtension>`
+          : "",
+        power !== null ? `<power>${power}</power>` : "",
+      ]
+        .filter(Boolean)
+        .join("");
+      if (extensions) parts.push(`<extensions>${extensions}</extensions>`);
       parts.push("</trkpt>");
       return `      ${parts.join("")}`;
     })

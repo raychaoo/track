@@ -82,6 +82,14 @@
   --chart-4: #b08a4f;
   --chart-5: #5e7f86;
 
+  /* 剖面图多指标配色：同一张图里要能一眼区分 */
+  --series-speed: #4f6f7d;
+  --series-power: #b08a4f;
+  --series-cadence: #4f8a80;
+  --series-hr: #c0674a;
+  --series-grad: #8a6f9e;
+  --series-ele: #6e7a55;
+
   --radius: 1.5rem;
 
   --shadow-card: 0 1px 2px rgba(35, 33, 29, 0.04), 0 20px 50px -30px rgba(35, 33, 29, 0.35);
@@ -129,6 +137,13 @@
   --chart-3: #8ca3b0;
   --chart-4: #d2a868;
   --chart-5: #86aeb5;
+
+  --series-speed: #8ca3b0;
+  --series-power: #d2a868;
+  --series-cadence: #7fc0b4;
+  --series-hr: #e08a66;
+  --series-grad: #b79ac9;
+  --series-ele: #9daf86;
 
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 20px 50px -30px rgba(0, 0, 0, 0.8);
   --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.35), 0 24px 60px -30px rgba(0, 0, 0, 0.9);

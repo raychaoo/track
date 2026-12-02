@@ -10,6 +10,10 @@ export type TrackPoint = [
   km: number | null,
   /** 距起点的秒数（用于分段 / 回放 / 速度着色） */
   sec: number | null,
+  /** 功率 W（来自 GPX extensions；旧数据没有这一项） */
+  power?: number | null,
+  /** 踏频 rpm（来自 GPX extensions；旧数据没有这一项） */
+  cadence?: number | null,
 ];
 
 export interface RouteBounds {

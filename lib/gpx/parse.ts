@@ -21,13 +21,33 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
 }
 
 function firstTag(block: string, tag: string): string | null {
-  const re = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "i");
+  const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, "i");
   const m = block.match(re);
   return m ? m[1].trim() : null;
 }
 
+/** 同一指标在不同设备 / 导出工具里的标签名不一样，挨个试 */
+const HR_TAGS = ["gpxtpx:hr", "ns3:hr", "hr"];
+const CADENCE_TAGS = ["gpxtpx:cad", "ns3:cad", "cad", "pwr:Cadence", "power:Cadence"];
+const POWER_TAGS = ["power", "gpxtpx:power", "ns3:power", "pwr:PowerInWatts", "ns3:PowerInWatts"];
+
+function firstTagAny(block: string, tags: string[]): string | null {
+  for (const tag of tags) {
+    const value = firstTag(block, tag);
+    if (value !== null && value !== "") return value;
+  }
+  return null;
+}
+
+function optionalNumber(raw: string | null, round = false): number | null {
+  if (raw === null || raw === "") return null;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return null;
+  return round ? Math.round(value) : value;
+}
+
 /**
- * 极简 GPX 解析：只取 trkpt 的经纬度 / 海拔 / 时间 / 心率。
+ * 极简 GPX 解析：取 trkpt 的经纬度 / 海拔 / 时间 / 心率 / 功率 / 踏频。
  * 不用 DOMParser —— Workers 上没有，正则对 GPX 这种结构完全够用。
  */
 export function parseGpx(xml: string, fileName = "track.gpx"): ParsedGpx {
@@ -35,7 +55,15 @@ export function parseGpx(xml: string, fileName = "track.gpx"): ParsedGpx {
   const name = nameMatch ? nameMatch[1].trim() : fileName.replace(/\.gpx$/i, "");
 
   const pointRe = /<trkpt\b[^>]*lat="([-\d.]+)"[^>]*lon="([-\d.]+)"[^>]*>([\s\S]*?)<\/trkpt>/gi;
-  const raw: { lat: number; lon: number; ele: number | null; time: string | null; hr: number | null }[] = [];
+  const raw: {
+    lat: number;
+    lon: number;
+    ele: number | null;
+    time: string | null;
+    hr: number | null;
+    power: number | null;
+    cadence: number | null;
+  }[] = [];
 
   let match: RegExpExecArray | null;
   while ((match = pointRe.exec(xml)) !== null) {
@@ -45,15 +73,18 @@ export function parseGpx(xml: string, fileName = "track.gpx"): ParsedGpx {
     const block = match[3] ?? "";
     const eleRaw = firstTag(block, "ele");
     const timeRaw = firstTag(block, "time");
-    const hrRaw =
-      firstTag(block, "gpxtpx:hr") ?? firstTag(block, "ns3:hr") ?? firstTag(block, "hr");
+    const hrRaw = firstTagAny(block, HR_TAGS);
+    const powerRaw = firstTagAny(block, POWER_TAGS);
+    const cadenceRaw = firstTagAny(block, CADENCE_TAGS);
 
     raw.push({
       lat,
       lon,
-      ele: eleRaw !== null && eleRaw !== "" ? Number(eleRaw) : null,
+      ele: optionalNumber(eleRaw, true),
       time: timeRaw,
-      hr: hrRaw !== null && hrRaw !== "" ? Math.round(Number(hrRaw)) : null,
+      hr: optionalNumber(hrRaw, true),
+      power: optionalNumber(powerRaw, true),
+      cadence: optionalNumber(cadenceRaw, true),
     });
   }
 
@@ -65,14 +96,20 @@ export function parseGpx(xml: string, fileName = "track.gpx"): ParsedGpx {
     const ele = raw[i].ele;
     const t = raw[i].time ? new Date(raw[i].time!).getTime() : null;
     const sec = t0 !== null && t !== null ? Math.max(0, Math.round((t - t0) / 1000)) : null;
-    points.push([
+    const point: TrackPoint = [
       Math.round(raw[i].lat * 1e5) / 1e5,
       Math.round(raw[i].lon * 1e5) / 1e5,
       ele === null ? null : Math.round(ele),
       raw[i].hr,
       Math.round(km * 1000) / 1000,
       sec,
-    ]);
+    ];
+    // 只在确实有数据时补尾巴，老的 6 元组继续兼容
+    if (raw[i].power !== null || raw[i].cadence !== null) {
+      point.push(raw[i].power);
+      if (raw[i].cadence !== null) point.push(raw[i].cadence);
+    }
+    points.push(point);
   }
 
   return {

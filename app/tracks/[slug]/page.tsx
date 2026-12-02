@@ -277,6 +277,7 @@ export default async function TrackPage({
 
       <div className="mt-3.5">
         <ProfileChart
+          key={activity.slug}
           points={activity.route.points}
           distanceKm={activity.distanceKm}
           maxAltitude={activity.maxAltitudeM}

@@ -32,8 +32,8 @@ export function SurfaceCard({
       )}
     >
       {title ? (
-        <CardHeader className="flex items-start justify-between gap-3.5 px-[22px] pt-5 pb-0 max-sm:px-4 max-sm:pt-4">
-          <div>
+        <CardHeader className="flex flex-wrap items-start justify-between gap-3.5 px-[22px] pt-5 pb-0 max-sm:px-4 max-sm:pt-4">
+          <div className="min-w-0">
             <CardTitle className="text-[15px] font-semibold tracking-[-0.01em]">{title}</CardTitle>
             {desc ? (
               <CardDescription className="mt-1 text-[11.5px] leading-relaxed">
@@ -41,7 +41,9 @@ export function SurfaceCard({
               </CardDescription>
             ) : null}
           </div>
-          {action ? <div className="flex-none">{action}</div> : null}
+          {action ? (
+            <div className="flex-none max-sm:w-full max-sm:pt-0.5">{action}</div>
+          ) : null}
         </CardHeader>
       ) : null}
       <CardContent className={cn("px-[22px] pt-4 pb-5 max-sm:px-4", fill && "flex flex-1 flex-col", contentClassName)}>
