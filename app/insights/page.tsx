@@ -65,16 +65,16 @@ export default async function InsightsPage() {
         ) : null}
       </header>
 
-      <div className="grid grid-cols-5 gap-3.5 max-lg:grid-cols-1">
-        <div className="col-span-3 max-lg:col-span-1">
+      <div className="grid grid-cols-5 items-stretch gap-3.5 max-lg:grid-cols-1">
+        <div className="col-span-3 flex h-full flex-col max-lg:col-span-1">
           <EfTrend series={series} />
         </div>
-        <div className="col-span-2 max-lg:col-span-1">
+        <div className="col-span-2 flex h-full flex-col max-lg:col-span-1">
           <LoadChart weeks={load} />
         </div>
       </div>
 
-      <div className="mt-3.5 grid grid-cols-3 gap-3.5 max-lg:grid-cols-1">
+      <div className="mt-3.5 grid grid-cols-3 items-stretch gap-3.5 max-lg:grid-cols-1">
         <HrPyramid zones={zones} />
         <ClimbMix buckets={climbs} />
         <ExploreCard
@@ -87,7 +87,7 @@ export default async function InsightsPage() {
       </div>
 
       <div className="mt-3.5 grid grid-cols-3 gap-3.5 max-lg:grid-cols-1">
-        <div className="col-span-2 max-lg:col-span-1">
+        <div className="col-span-2 flex h-full flex-col max-lg:col-span-1">
           <AbilityScatter activities={list} />
         </div>
         <CityBoard rows={cities} />

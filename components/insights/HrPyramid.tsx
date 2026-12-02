@@ -14,6 +14,7 @@ export function HrPyramid({ zones }: { zones: HrZone[] }) {
 
   return (
     <SurfaceCard
+      fill
       title="心率区间分布"
       desc="Z1–Z5 时间占比，识别极化训练"
       contentClassName="pt-3 pb-3"

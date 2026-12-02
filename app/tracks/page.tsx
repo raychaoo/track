@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TrackMap } from "@/components/map/TrackMap";
+import { TrackSearch } from "@/components/tracks/TrackSearch";
 import { RoutePreview } from "@/components/tracks/RoutePreview";
 import { getStore } from "@/lib/db";
 import { formatDateShort, formatNumber, SPORT_LABEL } from "@/lib/format";
@@ -35,6 +36,7 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
   const sp = await searchParams;
   const regionParam = first(sp.region);
   const sportParam = first(sp.sport);
+  const query = (first(sp.q) ?? "").trim();
   const sport: Sport | "all" =
     sportParam === "cycling" || sportParam === "hiking" || sportParam === "other"
       ? sportParam
@@ -51,9 +53,16 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
   }
   const regionRows = [...regions.entries()].sort((a, b) => b[1] - a[1]).slice(0, 7);
 
-  const list = regionParam
-    ? scoped.filter((a) => (a.location ?? "未标注").startsWith(regionParam))
-    : scoped;
+  const q = query.toLowerCase();
+  const list = scoped
+    .filter((a) => (regionParam ? (a.location ?? "未标注").startsWith(regionParam) : true))
+    .filter((a) =>
+      q
+        ? a.title.toLowerCase().includes(q) ||
+          (a.location ?? "").toLowerCase().includes(q) ||
+          a.startedAt.includes(q)
+        : true
+    );
 
   const slugs = new Set(list.map((a) => a.slug));
   const mapRoutes = routes.filter((r) => slugs.has(r.slug));
@@ -74,8 +83,10 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
           </div>
           <h1 className="mt-1.5 text-[24px] font-semibold tracking-[-0.03em]">全部轨迹</h1>
           <p className="text-[11px] text-muted-foreground">
-            {list.length} 条历史路线 · {regionParam ?? "全国分布"}
+            {list.length} 条历史路线 · {query ? `搜索「${query}」` : (regionParam ?? "全国分布")}
           </p>
+
+          <TrackSearch initial={query} region={regionParam} sport={sport} />
 
           <div className="mt-3 grid grid-cols-3 gap-1.5">
             {[
@@ -125,6 +136,11 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
         </div>
 
         <ul className="min-h-0 flex-1 overflow-y-auto border-t border-border/50 px-2 pb-3">
+          {list.length === 0 ? (
+            <li className="px-3 py-8 text-center text-[11.5px] text-muted-foreground">
+              没有匹配的轨迹
+            </li>
+          ) : null}
           {list.map((a) => (
             <li key={a.slug}>
               <Link

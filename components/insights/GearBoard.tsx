@@ -12,6 +12,7 @@ export function GearBoard({ activities }: { activities: ActivitySummary[] }) {
 
   return (
     <SurfaceCard
+      fill
       title="装备与维护"
       desc="按运动类型累加里程，接近保养阈值时提醒"
       action={

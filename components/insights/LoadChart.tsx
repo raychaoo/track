@@ -9,6 +9,7 @@ export function LoadChart({ weeks }: { weeks: LoadWeek[] }) {
 
   return (
     <SurfaceCard
+      fill
       title="训练负荷 TRIMP"
       desc="按心率储备加权，比里程更能反映真实消耗"
       action={

@@ -7,6 +7,7 @@ export function CityBoard({ rows }: { rows: CityRow[] }) {
 
   return (
     <SurfaceCard
+      fill
       title="城市足迹"
       desc="按地点聚合的里程与打卡"
       contentClassName="pt-3 pb-3"

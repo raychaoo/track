@@ -230,7 +230,7 @@ export function TrackMap({
   return (
     <div
       ref={containerRef}
-      className={cn("track-map h-full w-full bg-surface-2", className)}
+      className={cn("track-map isolate z-0 h-full w-full bg-surface-2", className)}
       role="img"
       aria-label="轨迹地图"
     />

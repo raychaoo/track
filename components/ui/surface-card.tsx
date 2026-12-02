@@ -9,6 +9,8 @@ interface Props {
   children: ReactNode;
   className?: string;
   contentClassName?: string;
+  /** 撑满父容器高度，用于同一行卡片等高 */
+  fill?: boolean;
 }
 
 /** 页面里所有浅色卡片的统一外壳：圆角、描边、柔和投影都在这里 */
@@ -19,11 +21,13 @@ export function SurfaceCard({
   children,
   className,
   contentClassName,
+  fill = false,
 }: Props) {
   return (
     <Card
       className={cn(
         "gap-0 rounded-3xl border-border/80 bg-card py-0 shadow-[var(--shadow-card)] max-sm:rounded-[20px]",
+        fill && "flex h-full flex-col",
         className
       )}
     >
@@ -40,7 +44,7 @@ export function SurfaceCard({
           {action ? <div className="flex-none">{action}</div> : null}
         </CardHeader>
       ) : null}
-      <CardContent className={cn("px-[22px] pt-4 pb-5 max-sm:px-4", contentClassName)}>
+      <CardContent className={cn("px-[22px] pt-4 pb-5 max-sm:px-4", fill && "flex flex-1 flex-col", contentClassName)}>
         {children}
       </CardContent>
     </Card>

@@ -41,6 +41,7 @@ export function EfTrend({ series }: { series: EfSeriesInput[] }) {
 
   return (
     <SurfaceCard
+      fill
       title="效率因子 EF 趋势"
       desc="EF = 平均速度 ÷ 平均心率 × 100，上升代表同等心率下更快"
       action={

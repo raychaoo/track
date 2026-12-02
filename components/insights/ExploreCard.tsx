@@ -14,6 +14,7 @@ export function ExploreCard({ cells, newKm, totalKm, repeatPct, monthly }: Props
 
   return (
     <SurfaceCard
+      fill
       title="探索网格"
       desc="100m 网格去重，区分刷街与新路线"
       contentClassName="pt-3 pb-3"

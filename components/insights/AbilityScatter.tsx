@@ -28,6 +28,7 @@ export function AbilityScatter({ activities }: { activities: ActivitySummary[] }
 
   return (
     <SurfaceCard
+      fill
       title="能力象限"
       desc="横轴单次距离，纵轴累计爬升；气泡大小代表均速，点击进入轨迹"
       contentClassName="pt-2 pb-3"
@@ -102,7 +103,7 @@ export function AbilityScatter({ activities }: { activities: ActivitySummary[] }
         <text x={W - PAD.right} y={H - 22} textAnchor="end" className="fill-muted-foreground text-[9px]">
           距离 km
         </text>
-        <text x={PAD.left - 8} y={PAD.top - 4} textAnchor="end" className="fill-muted-foreground text-[9px]">
+        <text x={PAD.left} y={11} textAnchor="start" className="fill-muted-foreground text-[9px]">
           累计爬升 m
         </text>
       </svg>

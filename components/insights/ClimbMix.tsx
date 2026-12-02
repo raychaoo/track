@@ -5,6 +5,7 @@ import { formatNumber } from "@/lib/format";
 export function ClimbMix({ buckets }: { buckets: ClimbBucket[] }) {
   return (
     <SurfaceCard
+      fill
       title="爬升密度画像"
       desc="按每公里爬升给路线自动分类"
       contentClassName="pt-3 pb-3"
