@@ -1,6 +1,6 @@
 # Track
 
-把骑行 / 徒步的 GPX 轨迹攒成一张可对比的训练数据面板：里程、爬升、速度、心率、探索网格，后续加天气上下文与分享长图。
+把骑行 / 徒步的 GPX 轨迹攒成一张可对比的训练数据面板：里程、爬升、速度、心率、心率区间、探索网格、当日天气。
 
 线上形态：**Next.js 16 (App Router) + React 19**，部署到 **Cloudflare Workers**（OpenNext），数据在 **D1**，照片在 **R2**。
 
@@ -8,40 +8,72 @@
 
 ```bash
 npm install
-npm run dev          # http://localhost:3100（若改端口：npx next dev -p 3100）
+npm run dev          # http://localhost:3100
 npm run typecheck
 npm run build
 ```
 
-本地默认读 `data/seed.json`（由 `scripts/build-seed.mjs` 从早期原型数据归一化而来），不需要 D1 也能跑。
-让应用走 D1：`TRACK_DB=d1 npm run dev`（需要先 `wrangler d1 migrations apply track-db --local`）。
+本地默认读 `data/seed.json`，不需要 D1 也能跑。
+让应用走 D1：`TRACK_DB=d1 npm run dev`（先 `wrangler d1 migrations apply track-db --local`）。
+
+站主登录（导入 GPX 用）：
+
+```bash
+ADMIN_TOKEN=dev-token SESSION_SECRET=随便一串32位 npm run dev
+```
+
+## 数据脚本
+
+```bash
+npm run seed           # 从 prototype 数据归一化出 data/seed.json
+npm run weather        # Open-Meteo 回填天气（写回 seed.json）
+npm run weather -- --sql data/weather.sql   # 顺便导出 D1 SQL
+npm run db:sql         # seed.json → data/seed.sql（幂等 INSERT OR REPLACE）
+wrangler d1 execute track-db --local --file=data/seed.sql
+```
+
+## 路由
+
+| 路径 | 说明 |
+| --- | --- |
+| `/` | 总览：KPI 面板、训练状态、年度对比、运动分布、个人纪录、活跃日历、轨迹足迹、活动记录 |
+| `/insights` | 分析：EF 趋势、TRIMP 负荷、心率区间、地形分布、探索范围 |
+| `/tracks` | 全部轨迹：地图总览 + 卡片网格 |
+| `/tracks/[slug]` | 单条详情：地图、天气、数据、备注、giscus 评论 |
+| `/import` | 站主导入（访客只看到登录框） |
+| `/api/auth/login` | 口令换签名 cookie |
+| `/api/activities/import` | 上传 GPX 写 D1（需要站主身份） |
 
 ## 目录
 
 ```
 app/                 路由（App Router）
-  page.tsx           总览
-  tracks/            全部轨迹 / 单条详情
 components/
-  ui/                shadcn/ui 原语（button / card / badge / select / toggle-group / skeleton）
+  ui/                shadcn/ui 原语
   layout/            顶栏、导航、主题切换
   kpi/               主 KPI 深色面板
   overview/          总览页各区块
-  tracks/            轨迹相关展示
+  insights/          分析页各图表
+  tracks/            轨迹展示 / 天气行
+  map/               Leaflet 地图
+  import/            登录与导入面板
+  comments/          giscus
 lib/
-  db/                数据访问：D1 adapter + 本地 seed adapter + 行→领域映射
-  data/              纯计算：统计、指标、序列
-  gpx/               GPX 解析与隐私裁剪（下一步）
-  weather/           Open-Meteo 回填（下一步）
-  auth/              站主身份校验（下一步）
-migrations/          D1 schema（wrangler d1 migrations 用）
-scripts/             数据/运维脚本（seed 生成、shadcn 同步、天气回填、D1 灌数）
-data/seed.json       本地开发用的种子数据（提交进仓库）
-docs/                架构、路线图、海报模板备忘等
+  db/                数据访问：D1 / 本地 seed / 行映射
+  data/              纯计算：统计、指标、洞察
+  gpx/               GPX 解析、抽稀、爬升
+  weather/           WMO 天气码映射
+  map/               GCJ-02 纠偏、视野聚类
+  auth/              站主 session
+migrations/          D1 schema
+scripts/             seed / 天气 / D1 SQL / shadcn 同步
+data/seed.json       种子数据（入库）
+docs/                架构、路线图、海报备忘等
 ```
 
 ## 约定
 
-- 样式一律 **Tailwind 工具类 + shadcn/ui 组件**，不使用 CSS Modules；只有 keyframes 这类无法用工具类表达的东西写在 `app/globals.css`。
-- 主题走 `html[data-theme="dark"]`，Tailwind 侧用 `dark:` 变体（已在 globals.css 里用 `@custom-variant` 桥接）。
-- 设计 token 全部是 CSS 变量（`--background` / `--brand` / `--cycling` …），在 `app/globals.css` 的 `@theme inline` 里映射成 Tailwind 颜色。
+- 样式一律 **Tailwind 工具类 + shadcn/ui**，不用 CSS Modules；只有 keyframes 写在 `app/globals.css`。
+- 主题 `html[data-theme="dark"]`，Tailwind 侧用 `dark:` 变体（`@custom-variant` 桥接）。
+- 设计 token 全是 CSS 变量（`--background` / `--brand` / `--cycling` …），在 `@theme inline` 里映射成 Tailwind 颜色。
+- 站点公开只读，写入路径一律先过 `guardAdmin()`。

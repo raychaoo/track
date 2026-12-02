@@ -38,6 +38,7 @@ export function createLocalStore(): ActivityStore {
         title: a.title,
         startedAt: a.startedAt,
         distanceKm: a.distanceKm,
+        durationSec: a.durationSec,
         points: a.route.points,
         bounds: a.route.bounds,
       }));

@@ -12,7 +12,9 @@
     "shadcn:add": "node scripts/sync-shadcn.mjs",
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
+    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "weather": "node scripts/backfill-weather.mjs",
+    "db:sql": "node scripts/seed-d1.mjs"
   },
   "dependencies": {
     "@giscus/react": "3.1.0",

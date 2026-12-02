@@ -132,7 +132,7 @@ export function Heatmap({ weeks, months, count }: Props) {
           </div>
         </div>
       ) : (
-        <div className="flex h-[160px] items-end gap-1.5">
+        <div className="flex h-[160px] items-stretch gap-1.5">
           {months.map((m) => {
             const max = Math.max(1, ...months.map((x) => x.km));
             return (

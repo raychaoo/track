@@ -40,7 +40,7 @@ export function createD1Store(db: D1Database): ActivityStore {
     async listRoutes(): Promise<RouteSummary[]> {
       const { results } = await db
         .prepare(
-          `SELECT slug, sport, title, started_at, distance_km, route_json, bounds_json
+          `SELECT slug, sport, title, started_at, distance_km, duration_sec, route_json, bounds_json
              FROM activities ORDER BY started_at DESC`
         )
         .all<{
@@ -49,6 +49,7 @@ export function createD1Store(db: D1Database): ActivityStore {
           title: string;
           started_at: string;
           distance_km: number;
+          duration_sec: number;
           route_json: string;
           bounds_json: string;
         }>();
@@ -59,6 +60,7 @@ export function createD1Store(db: D1Database): ActivityStore {
         title: r.title,
         startedAt: r.started_at,
         distanceKm: r.distance_km,
+        durationSec: r.duration_sec,
         points: safeParse(r.route_json, []),
         bounds: safeParse(r.bounds_json, {
           minLat: 0,

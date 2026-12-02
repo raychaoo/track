@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { RoutePreview } from "@/components/tracks/RoutePreview";
+import { Comments } from "@/components/comments/Comments";
+import { TrackMap } from "@/components/map/TrackMap";
+import { WeatherLine } from "@/components/tracks/WeatherLine";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { getStore } from "@/lib/db";
@@ -80,6 +82,7 @@ export default async function TrackPage({ params }: { params: Params }) {
             {formatDate(activity.startedAt)}
             {activity.location ? ` · ${activity.location}` : ""} · {activity.source}
           </p>
+          <WeatherLine weather={activity.weather} />
         </div>
         <div className="flex flex-none items-baseline gap-1.5 text-[44px] font-semibold tracking-[-0.04em] tabular-nums max-sm:text-[34px]">
           {formatNumber(activity.distanceKm, 1)}
@@ -89,14 +92,23 @@ export default async function TrackPage({ params }: { params: Params }) {
 
       <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start gap-3.5 max-lg:grid-cols-1">
         <section
-          aria-label="轨迹形状"
-          className="relative aspect-[4/3] overflow-hidden rounded-[28px] border border-border/80 bg-[radial-gradient(120%_100%_at_50%_0%,var(--surface-2),var(--card)_72%)] shadow-[var(--shadow-card)] max-lg:aspect-[16/10]"
+          aria-label="轨迹地图"
+          className="relative aspect-[4/3] overflow-hidden rounded-[28px] border border-border/80 shadow-[var(--shadow-card)] max-lg:aspect-[16/10]"
         >
-          <div className="absolute inset-8">
-            <RoutePreview path={activity.route.preview} sport={activity.sport} />
-          </div>
-          <span className="absolute bottom-4 left-5 text-[10.5px] text-muted-foreground">
-            {activity.route.points.length} 个轨迹点 · 交互地图下一步接入
+          <TrackMap
+            routes={[
+              {
+                slug: activity.slug,
+                sport: activity.sport,
+                title: activity.title,
+                points: activity.route.points,
+              },
+            ]}
+            variant="single"
+            zoomControls
+          />
+          <span className="absolute bottom-3 left-4 z-[500] rounded-full border border-border/70 bg-card/85 px-2.5 py-1 text-[10.5px] font-medium text-muted-foreground backdrop-blur">
+            {activity.route.points.length} 个轨迹点 · 高德底图 · GCJ-02 纠偏
           </span>
         </section>
 
@@ -137,6 +149,8 @@ export default async function TrackPage({ params }: { params: Params }) {
           <p className="text-[12.5px] leading-[1.7] text-muted-foreground">{activity.notes}</p>
         </section>
       ) : null}
+
+      <Comments term={activity.slug} />
     </div>
   );
 }

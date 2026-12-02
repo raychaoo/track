@@ -267,3 +267,35 @@
   transform-origin: left;
   animation: bar-grow-x 460ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
 }
+
+
+/* ---------- Leaflet 地图 ---------- */
+.track-tiles {
+  filter: saturate(0.55) contrast(0.95) brightness(1.04);
+}
+
+[data-theme='dark'] .track-tiles {
+  filter: invert(0.9) hue-rotate(180deg) grayscale(0.55) sepia(0.25) contrast(0.9) brightness(0.72);
+}
+
+.track-map .leaflet-container {
+  background: var(--surface-2);
+  font-family: var(--font-sans);
+}
+
+.track-map .leaflet-control-zoom {
+  border: 1px solid var(--border) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: var(--shadow-soft);
+}
+
+.track-map .leaflet-control-zoom a {
+  background: var(--card) !important;
+  color: var(--foreground) !important;
+  border-bottom-color: var(--border) !important;
+}
+
+.track-map .leaflet-control-attribution {
+  display: none;
+}

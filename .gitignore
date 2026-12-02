@@ -23,6 +23,8 @@ next-env.d.ts
 .tools/
 prototype/
 data/.cache/
+# 由 scripts 生成的中间产物
+data/*.sql
 
 # os / editor
 .DS_Store

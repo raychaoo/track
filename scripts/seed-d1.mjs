@@ -1,0 +1,88 @@
+/**
+ * 把 data/seed.json 转成 D1 可执行的 SQL：
+ *
+ *   node scripts/seed-d1.mjs                       # 输出 data/seed.sql
+ *   wrangler d1 execute track-db --local  --file=data/seed.sql
+ *   wrangler d1 execute track-db --remote --file=data/seed.sql
+ *
+ * 幂等：全部用 INSERT OR REPLACE，重复执行不会产生重复行。
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const seed = JSON.parse(fs.readFileSync(path.join(root, "data", "seed.json"), "utf8"));
+const activities = seed.activities ?? [];
+
+const outFile = process.argv[2] || path.join(root, "data", "seed.sql");
+
+const str = (v) => (v === null || v === undefined || v === "" ? "NULL" : `'${String(v).replace(/'/g, "''")}'`);
+const num = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? "NULL" : Number(v));
+
+const lines = [
+  `-- generated ${new Date().toISOString()} · ${activities.length} activities`,
+  "PRAGMA foreign_keys = OFF;",
+  "BEGIN;",
+];
+
+for (const a of activities) {
+  lines.push(
+    "INSERT OR REPLACE INTO activities (id, slug, title, sport, started_at, location, distance_km, duration_sec, elapsed_sec, elevation_gain_m, max_altitude_m, avg_speed_kmh, max_speed_kmh, avg_hr, max_hr, calories, source, notes, route_json, bounds_json, preview) VALUES (" +
+      [
+        str(a.id),
+        str(a.slug),
+        str(a.title),
+        str(a.sport),
+        str(a.startedAt),
+        str(a.location),
+        num(a.distanceKm),
+        num(a.durationSec),
+        num(a.elapsedSec),
+        num(a.elevationGainM),
+        num(a.maxAltitudeM),
+        num(a.avgSpeedKmh),
+        num(a.maxSpeedKmh),
+        num(a.avgHr),
+        num(a.maxHr),
+        num(a.calories),
+        str(a.source),
+        str(a.notes),
+        str(JSON.stringify(a.route.points)),
+        str(JSON.stringify(a.route.bounds)),
+        str(a.route.preview),
+      ].join(", ") +
+      ");"
+  );
+
+  if (a.weather) {
+    const w = a.weather;
+    lines.push(
+      "INSERT OR REPLACE INTO activity_weather (activity_id, date, temp_max_c, temp_min_c, temp_mean_c, precipitation_mm, precipitation_hours, wind_max_kmh, weather_code, sunrise, sunset, fetched_at) VALUES (" +
+        [
+          str(a.id),
+          str(w.date),
+          num(w.tempMaxC),
+          num(w.tempMinC),
+          num(w.tempMeanC),
+          num(w.precipitationMm),
+          num(w.precipitationHours),
+          num(w.windMaxKmh),
+          num(w.weatherCode),
+          str(w.sunrise),
+          str(w.sunset),
+          str(w.fetchedAt),
+        ].join(", ") +
+        ");"
+    );
+  }
+}
+
+lines.push("COMMIT;", "");
+
+fs.mkdirSync(path.dirname(outFile), { recursive: true });
+fs.writeFileSync(outFile, lines.join("\n"));
+
+const size = (fs.statSync(outFile).size / 1024 / 1024).toFixed(2);
+console.log(`wrote ${path.relative(root, outFile)} — ${activities.length} activities, ${size} MB`);
+console.log(`下一步：wrangler d1 execute track-db --remote --file=${path.relative(root, outFile)}`);

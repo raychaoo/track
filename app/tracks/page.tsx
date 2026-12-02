@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { TrackMap } from "@/components/map/TrackMap";
 import { RoutePreview } from "@/components/tracks/RoutePreview";
 import { Badge } from "@/components/ui/badge";
 import { getStore } from "@/lib/db";
@@ -19,7 +20,7 @@ const SPORT_BADGE: Record<string, string> = {
 
 export default async function TracksPage() {
   const store = await getStore();
-  const list = await store.listSummaries();
+  const [list, routes] = await Promise.all([store.listSummaries(), store.listRoutes()]);
   const totalKm = list.reduce((s, a) => s + a.distanceKm, 0);
 
   return (
@@ -34,6 +35,24 @@ export default async function TracksPage() {
           </p>
         </div>
       </header>
+
+      <div className="relative mb-3.5 h-[360px] overflow-hidden rounded-[28px] border border-border/80 shadow-[var(--shadow-card)] max-sm:h-[240px]">
+        <TrackMap routes={routes.map((r) => ({ ...r, points: r.points }))} />
+        <div className="pointer-events-none absolute bottom-3 left-3 z-[500] flex gap-2 rounded-full border border-border/70 bg-card/85 px-3 py-1.5 text-[10.5px] font-semibold backdrop-blur">
+          <span className="flex items-center gap-1.5">
+            <i className="size-1.5 rounded-full bg-cycling" />
+            骑行
+          </span>
+          <span className="flex items-center gap-1.5">
+            <i className="size-1.5 rounded-full bg-hiking" />
+            徒步
+          </span>
+          <span className="flex items-center gap-1.5">
+            <i className="size-1.5 rounded-full bg-other" />
+            越野
+          </span>
+        </div>
+      </div>
 
       <div className="grid grid-cols-3 gap-3.5 max-lg:grid-cols-2 max-sm:grid-cols-1 max-sm:gap-3">
         {list.map((a) => (

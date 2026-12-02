@@ -15,6 +15,7 @@ export interface RouteSummary {
   title: string;
   startedAt: string;
   distanceKm: number;
+  durationSec: number;
   points: Activity["route"]["points"];
   bounds: Activity["route"]["bounds"];
 }

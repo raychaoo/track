@@ -4,6 +4,7 @@ import { Heatmap } from "@/components/overview/Heatmap";
 import { InsightStrip } from "@/components/overview/InsightStrip";
 import { Ledger } from "@/components/overview/Ledger";
 import { FilterBar } from "@/components/overview/FilterBar";
+import { FootprintCard } from "@/components/overview/FootprintCard";
 import { RecordsCard } from "@/components/overview/RecordsCard";
 import { SportCard } from "@/components/overview/SportCard";
 import { YearChart } from "@/components/overview/YearChart";
@@ -64,6 +65,12 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
     (r) => (!year || r.startedAt.startsWith(year)) && (sport === "all" || r.sport === sport)
   );
   const explore = explorationStats(filteredRoutes);
+  const mapRoutes = filteredRoutes.map((r) => ({
+    slug: r.slug,
+    sport: r.sport,
+    title: r.title,
+    points: r.points,
+  }));
 
   const cycling = list.filter((a) => a.sport === "cycling");
   const efAll = cycling.length
@@ -136,6 +143,14 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
 
       <div className="mt-3.5">
         <Heatmap weeks={weeks} months={heatMonths} count={list.length} />
+      </div>
+
+      <div className="mt-3.5">
+        <FootprintCard
+          routes={mapRoutes}
+          routeCount={filteredRoutes.length}
+          totalKm={stats.totalDistance}
+        />
       </div>
 
       <div className="mt-3.5">
