@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import type { GpxStats } from "@/lib/gpx/parse";
 import { formatTime } from "@/lib/format";
+import { describeRoute } from "@/lib/geo/regions";
 import type { GpxPreview, ImportConfirmResult } from "@/lib/import/types";
 import { isAllowedImage } from "@/lib/photos/allowed";
 import type { Sport } from "@/lib/types";
@@ -217,6 +218,8 @@ export function ImportPanel() {
       startedAt: withDate(preview.startedAt, form.date),
       notes: form.notes.trim() || null,
       points: preview.points,
+      // 在浏览器里算：城市边界数据随导入页一起加载，服务端零开销
+      region: describeRoute(preview.points),
       gpxCreator: preview.creator,
       gpxName: preview.title,
       gpxType: preview.gpxType,

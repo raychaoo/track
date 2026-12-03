@@ -4,6 +4,7 @@ import { ACTIVITIES_TAG } from "@/lib/db";
 import { getD1 } from "@/lib/db/raw";
 import type { D1Database } from "@/lib/db/d1";
 import { resolveLocation } from "@/lib/geo/regions";
+import type { RouteRegion } from "@/lib/geo/regions";
 import {
   boundsOf,
   decimateWithin,
@@ -38,6 +39,8 @@ interface InsertInput {
   gpxCreator: string | null;
   gpxName: string | null;
   gpxType: string | null;
+  /** 浏览器算好的省市归属；旧批量上传路径没有，写 null */
+  region?: RouteRegion | null;
 }
 
 interface LegacyResult {
@@ -119,8 +122,8 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
         max_altitude_m, min_altitude_m, avg_speed_kmh, max_speed_kmh, avg_hr, max_hr,
         avg_temp_c, min_temp_c, max_temp_c, avg_cadence, max_cadence, avg_power,
         max_power, calories, source, notes, gpx_creator, gpx_name, gpx_type,
-        route_json, bounds_json, preview)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        route_json, bounds_json, preview, region_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -156,7 +159,9 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
       input.gpxType,
       JSON.stringify(input.points),
       JSON.stringify(boundsOf(input.points)),
-      previewPath(input.points)
+      previewPath(input.points),
+      // 省市归属由浏览器算好传上来（868KB 城市边界数据只在导入页加载），服务端不再解析几何
+      JSON.stringify(input.region ?? null)
     )
     .run();
 
@@ -237,6 +242,7 @@ async function confirmImport(
       gpxCreator,
       gpxName,
       gpxType,
+      region: payload.region ?? null,
     });
 
     await db

@@ -1,3 +1,4 @@
+import type { RouteRegion } from "@/lib/geo/regions";
 import type { GpxStats } from "@/lib/gpx/parse";
 import type { RouteBounds, Sport, TrackPoint } from "@/lib/types";
 
@@ -34,6 +35,8 @@ export interface ImportPayload {
   startedAt: string;
   notes: string | null;
   points: TrackPoint[];
+  /** 浏览器里算好的省份 / 城市归属，服务端只负责存 */
+  region?: RouteRegion | null;
   gpxCreator?: string | null;
   gpxName?: string | null;
   gpxType?: string | null;
