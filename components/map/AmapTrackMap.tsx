@@ -15,7 +15,8 @@ const COLOR: Record<string, string> = {
 };
 
 const GHOST_COLOR = "#8ca3b0";
-const MUTED_COLOR = "#938c80";
+/** 未选中轨迹保留运动类型色，用低透明度退到背景，避免选中后整张图只剩一条线 */
+const MUTED_OPACITY = 0.38;
 const GLOW_LINE = "#ef7a3f";
 const GLOW_ACTIVE = "#ff9a62";
 const GLOW_HALO = "#ff5a2a";
@@ -167,8 +168,10 @@ export function AmapTrackMap({
           resizeEnable: true,
           jogEnable: false,
           showBuildingBlock: false,
-          // 地图占满整屏时，滚轮缩放会抢走页面滚动
-          scrollWheel: false,
+          // 地图本身就是主要交互区：允许滚轮直接缩放
+          scrollWheel: true,
+          // 触屏双指缩放，移动端不再只靠按钮
+          touchZoom: true,
         }
       );
       mapRef.current = map;
@@ -442,9 +445,10 @@ export function AmapTrackMap({
           opacity = 1;
           color = glow ? GLOW_ACTIVE : baseColor;
         } else {
-          weight = 2;
-          opacity = 0.42;
-          color = MUTED_COLOR;
+          // 其它路线保留类型色，只降低不透明度和线宽
+          weight = 1.8;
+          opacity = MUTED_OPACITY;
+          color = baseColor;
         }
       }
 
