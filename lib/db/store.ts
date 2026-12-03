@@ -35,6 +35,8 @@ export interface RouteCard {
   distanceKm: number;
   durationSec: number;
   pointCount: number;
+  /** 各心率区间的秒数（导入时算好） */
+  hrZoneSeconds: number[];
   region: ActivitySummary["region"];
   /** 抽稀后的几何，只含经纬度 */
   points: TrackPoint[];

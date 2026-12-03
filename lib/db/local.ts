@@ -107,6 +107,7 @@ export function createLocalStore(): ActivityStore {
         distanceKm: a.distanceKm,
         durationSec: a.durationSec,
         pointCount: a.route.points.length,
+        hrZoneSeconds: [],
         region: withRegion(a).region ?? null,
         points: overviewPoints(a.route.points),
       }));

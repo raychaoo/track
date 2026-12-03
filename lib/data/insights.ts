@@ -121,24 +121,28 @@ export function hrZoneDefs() {
 /**
  * 心率区间分布。GPX 没有逐秒采样，用「该点时长 = 总时长 / 点数」折算。
  */
-export function hrZones(
-  routes: {
-    points: TrackPoint[];
-    durationSec: number;
-  }[]
-): HrZone[] {
+export function hrZoneSeconds(points: TrackPoint[], durationSec: number): number[] {
   const zones = hrZoneDefs();
   const secs = zones.map(() => 0);
+  if (!points.length) return secs;
 
-  for (const route of routes) {
-    if (!route.points.length) continue;
-    const per = route.durationSec / route.points.length;
-    for (const point of route.points) {
-      const hr = point[3];
-      if (!hr) continue;
-      const idx = zones.findIndex((z) => hr >= z.min && hr <= z.max);
-      if (idx >= 0) secs[idx] += per;
-    }
+  const per = durationSec / points.length;
+  for (const point of points) {
+    const hr = point[3];
+    if (!hr) continue;
+    const idx = zones.findIndex((z) => hr >= z.min && hr <= z.max);
+    if (idx >= 0) secs[idx] += per;
+  }
+  return secs;
+}
+
+/** 把「每条活动的区间秒数」聚合成图表用的结构 */
+export function hrZonesFromSeconds(rows: (number[] | null | undefined)[]): HrZone[] {
+  const zones = hrZoneDefs();
+  const secs = zones.map(() => 0);
+  for (const row of rows) {
+    if (!row?.length) continue;
+    for (let i = 0; i < secs.length; i += 1) secs[i] += row[i] ?? 0;
   }
 
   const total = secs.reduce((s, v) => s + v, 0) || 1;
@@ -150,6 +154,16 @@ export function hrZones(
     seconds: secs[i],
     pct: (secs[i] / total) * 100,
   }));
+}
+
+/** 兼容旧调用：直接从点集算（详情页仍在用） */
+export function hrZones(
+  routes: {
+    points: TrackPoint[];
+    durationSec: number;
+  }[]
+): HrZone[] {
+  return hrZonesFromSeconds(routes.map((route) => hrZoneSeconds(route.points, route.durationSec)));
 }
 
 export interface ClimbBucket {

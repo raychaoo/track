@@ -27,6 +27,7 @@ interface CardRow {
   distance_km: number;
   duration_sec: number;
   point_count: number | null;
+  hr_zones_json: string | null;
   region_json: string | null;
   overview_json: string | null;
 }
@@ -109,7 +110,7 @@ export function createD1Store(db: D1Database): ActivityStore {
       const { results } = await db
         .prepare(
           `SELECT slug, sport, title, started_at, distance_km, duration_sec,
-                  point_count, region_json, overview_json
+                  point_count, region_json, overview_json, hr_zones_json
              FROM activities ORDER BY started_at DESC`
         )
         .all<CardRow>();
@@ -122,6 +123,7 @@ export function createD1Store(db: D1Database): ActivityStore {
         distanceKm: r.distance_km,
         durationSec: r.duration_sec,
         pointCount: r.point_count ?? 0,
+        hrZoneSeconds: safeParse(r.hr_zones_json, [] as number[]),
         region: parseRegion(r.region_json),
         points: safeParse(r.overview_json, [] as TrackPoint[]),
       }));

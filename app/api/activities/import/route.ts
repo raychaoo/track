@@ -5,6 +5,7 @@ import { getD1 } from "@/lib/db/raw";
 import type { D1Database } from "@/lib/db/d1";
 import { resolveLocation } from "@/lib/geo/regions";
 import { resampleTrack } from "@/lib/geo/similarity";
+import { hrZoneSeconds } from "@/lib/data/insights";
 import type { RouteRegion } from "@/lib/geo/regions";
 import {
   boundsOf,
@@ -130,8 +131,8 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
         avg_temp_c, min_temp_c, max_temp_c, avg_cadence, max_cadence, avg_power,
         max_power, calories, source, notes, gpx_creator, gpx_name, gpx_type,
         route_json, bounds_json, preview, region_json, route_group,
-        overview_json, point_count, start_lat, start_lon, route_sig_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        overview_json, point_count, start_lat, start_lon, route_sig_json, hr_zones_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -175,7 +176,8 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
       input.overview?.length ?? 0,
       input.overview?.[0]?.[0] ?? null,
       input.overview?.[0]?.[1] ?? null,
-      JSON.stringify(resampleTrack(input.points))
+      JSON.stringify(resampleTrack(input.points)),
+      JSON.stringify(hrZoneSeconds(input.points, input.stats.durationSec))
     )
     .run();
 

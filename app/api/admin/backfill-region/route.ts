@@ -2,6 +2,8 @@ import { revalidateTag } from "next/cache";
 import { guardAdmin } from "@/lib/auth/guard";
 import { ACTIVITIES_TAG } from "@/lib/db";
 import { getD1 } from "@/lib/db/raw";
+import { resampleTrack } from "@/lib/geo/similarity";
+import { hrZoneSeconds } from "@/lib/data/insights";
 import { describeRoute } from "@/lib/geo/regions";
 import { haversineKm } from "@/lib/map/geo";
 
@@ -49,12 +51,13 @@ export async function POST(request: Request) {
 
   const { results: rows } = await db
     .prepare(
-      `SELECT id, sport, distance_km, route_json FROM activities
+      `SELECT id, sport, distance_km, duration_sec AS durationSec, route_json FROM activities
         WHERE overview_json IS NULL OR region_json IS NULL OR route_group IS NULL
+           OR route_sig_json IS NULL OR hr_zones_json IS NULL
         ORDER BY started_at ASC LIMIT ?`
     )
     .bind(limit)
-    .all<{ id: string; sport: string; distance_km: number; route_json: unknown }>();
+    .all<{ id: string; sport: string; distance_km: number; durationSec: number; route_json: unknown }>();
 
   // 已有的分组（按时间顺序处理，所以后面导入的能并入前面的组）
   const { results: groups } = await db
@@ -67,6 +70,7 @@ export async function POST(request: Request) {
 
   let updated = 0;
   for (const row of rows) {
+    const durationSec = Number(row.durationSec) || 0;
     let points: unknown = null;
     try {
       points = JSON.parse(toText(row.route_json));
@@ -92,7 +96,8 @@ export async function POST(request: Request) {
     await db
       .prepare(
         `UPDATE activities SET region_json = ?, overview_json = ?, point_count = ?,
-           start_lat = ?, start_lon = ?, route_group = ? WHERE id = ?`
+           start_lat = ?, start_lon = ?, route_group = ?, route_sig_json = ?,
+           hr_zones_json = ? WHERE id = ?`
       )
       .bind(
         JSON.stringify(list.length ? describeRoute(list as never) : null),
@@ -102,6 +107,8 @@ export async function POST(request: Request) {
         start?.[0] ?? null,
         start?.[1] ?? null,
         group,
+        JSON.stringify(resampleTrack(list as never)),
+        JSON.stringify(hrZoneSeconds(list as never, durationSec)),
         row.id
       )
       .run();
@@ -111,7 +118,8 @@ export async function POST(request: Request) {
   const { results: left } = await db
     .prepare(
       `SELECT COUNT(*) AS n FROM activities
-        WHERE overview_json IS NULL OR region_json IS NULL OR route_group IS NULL`
+        WHERE overview_json IS NULL OR region_json IS NULL OR route_group IS NULL
+           OR route_sig_json IS NULL OR hr_zones_json IS NULL`
     )
     .all<{ n: number }>();
 

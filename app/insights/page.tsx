@@ -9,12 +9,12 @@ import { GearBoard } from "@/components/insights/GearBoard";
 import { HrPyramid } from "@/components/insights/HrPyramid";
 import { LoadChart } from "@/components/insights/LoadChart";
 import { Button } from "@/components/ui/button";
-import { listRoutesCached, listSummariesCached } from "@/lib/db";
+import { listCardsCached, listSummariesCached } from "@/lib/db";
 import {
   cityBoard,
   climbBuckets,
   efSeries,
-  hrZones,
+  hrZonesFromSeconds,
   weeklyLoad,
 } from "@/lib/data/insights";
 import { explorationStats } from "@/lib/data/metrics";
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function InsightsPage() {
-  const [list, routes] = await Promise.all([listSummariesCached(), listRoutesCached()]);
+  const [list, cards] = await Promise.all([listSummariesCached(), listCardsCached()]);
 
   const cycling = efSeries(list, "cycling");
   const hiking = efSeries(list, "hiking");
@@ -36,9 +36,9 @@ export default async function InsightsPage() {
   ].filter((s) => s.points.length > 0);
 
   const load = weeklyLoad(list, 12);
-  const zones = hrZones(routes);
+  const zones = hrZonesFromSeconds(cards.map((card) => card.hrZoneSeconds));
   const climbs = climbBuckets(list);
-  const explore = explorationStats(routes);
+  const explore = explorationStats(cards);
   const cities = cityBoard(list);
   const latest = list[0];
 
