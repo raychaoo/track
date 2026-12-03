@@ -41,9 +41,34 @@ export function resampleTrack(
   return out;
 }
 
+/** A 的点有多少比例能在 B 的点集里找到容差内的对应点 */
+function coverage(
+  a: readonly (readonly [number, number])[],
+  b: readonly (readonly [number, number])[],
+  toleranceKm: number
+): number {
+  if (!a.length || !b.length) return 0;
+  let hit = 0;
+  for (const p of a) {
+    let best = Infinity;
+    for (const q of b) {
+      const d = haversineKm(p[0], p[1], q[0], q[1]);
+      if (d < best) {
+        best = d;
+        if (best <= toleranceKm) break;
+      }
+    }
+    if (best <= toleranceKm) hit += 1;
+  }
+  return hit / a.length;
+}
+
 /**
- * 两条轨迹的相似度：逐点比较两个等距采样序列，返回「落在容差内的比例」。
- * 反向也试一次，避免同一条路线反着骑被算成两条。
+ * 两条轨迹的相似度 = 双向覆盖度的较小值。
+ *
+ * 用「每个点能否在对方轨迹上找到 150m 内的对应点」而不是按下标对齐比较：
+ * 同一条路线常常起点差几百米、终点多绕一段，按下标比会把它们判成两条。
+ * 取双向最小，避免「短轨迹完全落在长轨迹上」也被当成同一条。
  */
 export function trackSimilarity(
   a: readonly (readonly [number, number, ...unknown[]])[],
@@ -52,17 +77,8 @@ export function trackSimilarity(
 ): number {
   const sa = resampleTrack(a);
   const sb = resampleTrack(b);
-  const n = Math.min(sa.length, sb.length);
-  if (n < 2) return 0;
-
-  let forward = 0;
-  let backward = 0;
-  for (let i = 0; i < n; i += 1) {
-    if (haversineKm(sa[i][0], sa[i][1], sb[i][0], sb[i][1]) <= toleranceKm) forward += 1;
-    const j = n - 1 - i;
-    if (haversineKm(sa[i][0], sa[i][1], sb[j][0], sb[j][1]) <= toleranceKm) backward += 1;
-  }
-  return Math.max(forward, backward) / n;
+  if (sa.length < 2 || sb.length < 2) return 0;
+  return Math.min(coverage(sa, sb, toleranceKm), coverage(sb, sa, toleranceKm));
 }
 
 /** 判定同一条路线的阈值 */
