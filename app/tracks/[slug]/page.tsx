@@ -8,7 +8,7 @@ import { EditActivityButton } from "@/components/tracks/EditActivityButton";
 import { ExportDialog } from "@/components/tracks/ExportDialog";
 import { PosterDialog } from "@/components/tracks/PosterDialog";
 import { ProfileChart } from "@/components/tracks/ProfileChart";
-import { SplitsTable } from "@/components/tracks/SplitsTable";
+import { SplitsPanel } from "@/components/tracks/SplitsPanel";
 import { TrackMapPanel } from "@/components/tracks/TrackMapPanel";
 import { WeatherLine } from "@/components/tracks/WeatherLine";
 import { Badge } from "@/components/ui/badge";
@@ -92,7 +92,12 @@ export default async function TrackPage({
     { points: activity.route.points, durationSec: activity.durationSec },
   ]);
   const zoneTotal = zones.reduce((s, z) => s + z.pct, 0) || 1;
-  const splits = computeSplits(activity.route.points);
+  const splitsByStep = {
+    1: computeSplits(activity.route.points, 1),
+    5: computeSplits(activity.route.points, 5),
+    10: computeSplits(activity.route.points, 10),
+  };
+  const hasSplits = splitsByStep[1].length > 0;
 
   const tiles = [
     { label: "活动距离", value: activity.distanceKm.toFixed(2), unit: "km" },
@@ -347,18 +352,19 @@ export default async function TrackPage({
         </div>
       ) : null}
 
-      <div
-        id="compare"
-        className={cn(
-          "mt-3.5 grid items-stretch gap-3.5",
-          matches.length ? "grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] max-lg:grid-cols-1" : "grid-cols-1"
-        )}
-      >
-        <section className="flex h-full flex-col rounded-[28px] border border-border/80 bg-card px-[22px] py-4 shadow-[var(--shadow-card)]">
-          <h2 className="text-[15px] font-semibold tracking-[-0.01em]">分段明细</h2>
-          <p className="mb-3 text-[11px] text-muted-foreground">按整公里切分，条形长度 = 该段速度</p>
-          <SplitsTable splits={splits} />
-        </section>
+      {hasSplits || matches.length ? (
+        <div
+          id="compare"
+          className={cn(
+            "mt-3.5 grid items-stretch gap-3.5",
+            hasSplits && matches.length
+              ? "grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] max-lg:grid-cols-1"
+              : "grid-cols-1"
+          )}
+        >
+          {hasSplits ? (
+            <SplitsPanel splitsByStep={splitsByStep} distanceKm={activity.distanceKm} />
+          ) : null}
 
         {matches.length ? (
         <section className="flex h-full flex-col rounded-[28px] border border-border/80 bg-card px-[22px] py-4 shadow-[var(--shadow-card)]">
@@ -458,7 +464,8 @@ export default async function TrackPage({
           ) : null}
         </section>
         ) : null}
-      </div>
+        </div>
+      ) : null}
 
       <Comments term={activity.slug} />
     </div>
