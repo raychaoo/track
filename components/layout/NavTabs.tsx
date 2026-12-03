@@ -2,11 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { NAV_ITEMS } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 export function NavTabs() {
   const pathname = usePathname() ?? "/";
+  /**
+   * 悬停/聚焦时才发出「整页预取」：
+   * 进页面就在视口里预取 4 个 tab 会白白多出 4 次服务端渲染（每个 0.7s+ 和一份 RSC 载荷），
+   * 但用户把鼠标移上去基本就是要点了，这时预取几乎等于点击即到。
+   */
+  const [intent, setIntent] = useState<string | null>(null);
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
@@ -18,6 +25,10 @@ export function NavTabs() {
           <Link
             key={item.href}
             href={item.href}
+            prefetch={intent === item.href ? true : null}
+            onMouseEnter={() => setIntent(item.href)}
+            onFocus={() => setIntent(item.href)}
+            onTouchStart={() => setIntent(item.href)}
             aria-current={active ? "page" : undefined}
             className={cn(
               "rounded-xl px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors",
