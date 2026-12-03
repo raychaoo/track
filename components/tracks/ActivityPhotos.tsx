@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useBodyScrollLock } from "@/components/ui/modal-shell";
 import { isAllowedImage } from "@/lib/photos/allowed";
 import type { Photo } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -25,7 +26,7 @@ interface Props {
   title: string;
 }
 
-/** 详情页「活动瞬间」：所有人可看/放大，站主可上传与删除 */
+/** 详情页「活动瞬间」：所有人可看/放大，主理人可上传与删除 */
 export function ActivityPhotos({ slug, photos, admin, title }: Props) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -42,14 +43,8 @@ export function ActivityPhotos({ slug, photos, admin, title }: Props) {
     if (active !== null && active >= items.length) setActive(null);
   }, [active, items.length]);
 
-  useEffect(() => {
-    if (active === null) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [active]);
+  // 大图打开时锁住背景滚动（移动端同样有效），关掉后回到原位置
+  useBodyScrollLock(active !== null);
 
   const close = useCallback(() => setActive(null), []);
 
@@ -147,7 +142,7 @@ export function ActivityPhotos({ slug, photos, admin, title }: Props) {
     </>
   );
 
-  // 没有照片时不展示「活动瞬间」卡片；站主仍保留一个紧凑的上传入口
+  // 没有照片时不展示「活动瞬间」卡片；主理人仍保留一个紧凑的上传入口
   if (items.length === 0) {
     if (!admin) return null;
     return (
