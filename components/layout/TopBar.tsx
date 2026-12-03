@@ -2,11 +2,20 @@ import Link from "next/link";
 import { Suspense } from "react";
 import type { Sport } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { AdminGate } from "./AdminGate";
 import { GlobalFilters } from "./GlobalFilters";
 import { NavTabs } from "./NavTabs";
 import { ThemeToggle } from "./ThemeToggle";
 
-export function TopBar({ years, sports }: { years: string[]; sports: Sport[] }) {
+export function TopBar({
+  years,
+  sports,
+  admin,
+}: {
+  years: string[];
+  sports: Sport[];
+  admin: boolean;
+}) {
   return (
     <header
       className={cn(
@@ -32,12 +41,13 @@ export function TopBar({ years, sports }: { years: string[]; sports: Sport[] }) 
         <span className="text-[12.5px] font-bold tracking-[0.16em] max-sm:hidden">TRACK</span>
       </Link>
 
-      <NavTabs />
+      <NavTabs admin={admin} />
 
       <div className="ml-auto flex flex-none items-center gap-2">
         <Suspense fallback={null}>
           <GlobalFilters years={years} sports={sports} />
         </Suspense>
+        <AdminGate admin={admin} />
         <ThemeToggle />
       </div>
     </header>

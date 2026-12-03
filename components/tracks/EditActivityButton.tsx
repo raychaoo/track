@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { OWNER_LABEL } from "@/lib/identity";
 
 interface Props {
   slug: string;
@@ -63,7 +64,7 @@ export function EditActivityButton({ slug, title, location, notes }: Props) {
           >
             <h2 className="text-[15px] font-semibold">编辑活动</h2>
             <p className="mt-1 mb-4 text-[11.5px] text-muted-foreground">
-              只有站主能改，改动会写回 D1。
+              只有{OWNER_LABEL}能改，改动会写回 D1。
             </p>
 
             <label className="mb-1 block text-[10.5px] font-semibold text-muted-foreground">

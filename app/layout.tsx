@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { TopBar } from "@/components/layout/TopBar";
+import { isAdmin } from "@/lib/auth/guard";
 import { listSummariesCached } from "@/lib/db";
 import { listYears, sportsWithData } from "@/lib/data/stats";
 
@@ -42,7 +43,9 @@ const themeScript = `
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // 顶栏的年份 / 运动类型筛选都需要全量数据，空分类不在筛选里出现
-  const all = await listSummariesCached();
+  // 主理人身份同样在布局里判定一次（isAdmin 内部有 React cache，同请求只验一次）：
+  // 顶栏口令入口与导航里的「导入」都跟着它走
+  const [all, admin] = await Promise.all([listSummariesCached(), isAdmin()]);
   const years = listYears(all);
   const sports = sportsWithData(all);
   return (
@@ -64,7 +67,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
-        <TopBar years={years} sports={sports} />
+        <TopBar years={years} sports={sports} admin={admin} />
         <main className="mx-auto w-[min(calc(100%-40px),1440px)] pb-24 max-sm:w-[calc(100%-24px)] max-sm:pb-14">
           {children}
         </main>

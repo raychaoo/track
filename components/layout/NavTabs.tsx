@@ -6,7 +6,7 @@ import { useState } from "react";
 import { NAV_ITEMS } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
-export function NavTabs() {
+export function NavTabs({ admin = false }: { admin?: boolean }) {
   const pathname = usePathname() ?? "/";
   /**
    * 悬停/聚焦时才发出「整页预取」：
@@ -16,10 +16,15 @@ export function NavTabs() {
   const [intent, setIntent] = useState<string | null>(null);
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
+  // 导入入口只对主理人可见：口令在顶栏输入，解锁后刷新一次布局就会出现
+  const items = NAV_ITEMS.filter((item) => item.href !== "/import" || admin);
 
   return (
-    <nav className="flex min-w-0 items-center gap-0.5" aria-label="主导航">
-      {NAV_ITEMS.map((item) => {
+    <nav
+      className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      aria-label="主导航"
+    >
+      {items.map((item) => {
         const active = isActive(item.href);
         return (
           <Link
@@ -32,13 +37,20 @@ export function NavTabs() {
             aria-current={active ? "page" : undefined}
             className={cn(
               "rounded-xl px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors",
-              "max-sm:px-2.5 max-sm:py-1.5 max-sm:text-[12.5px]",
+              "max-sm:px-2 max-sm:py-1.5 max-sm:text-[12.5px]",
               active
                 ? "bg-card text-foreground shadow-[0_1px_2px_rgba(35,33,29,0.07),0_6px_16px_-12px_rgba(35,33,29,0.4)]"
                 : "text-muted-foreground hover:bg-secondary hover:text-foreground"
             )}
           >
-            {item.label}
+            {item.short ? (
+              <>
+                <span className="max-sm:hidden">{item.label}</span>
+                <span className="hidden max-sm:inline">{item.short}</span>
+              </>
+            ) : (
+              item.label
+            )}
           </Link>
         );
       })}

@@ -26,7 +26,9 @@ export async function POST(request: Request) {
   }
 
   if (!token || !(await safeEqual(token, expected))) {
-    return NextResponse.json({ error: "口令不正确" }, { status: 401 });
+    // 失败后拖 350ms：口令是唯一凭据，靠这个把在线撞库的速率压到没有意义
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    return NextResponse.json({ error: "口令不正确，请再试一次" }, { status: 401 });
   }
 
   const session = await createSession(secret);

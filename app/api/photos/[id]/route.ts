@@ -51,7 +51,7 @@ export async function GET(
   });
 }
 
-/** 站主删除图片：同时清 R2 对象与 activity_photos 行 */
+/** 主理人删除图片：同时清 R2 对象与 activity_photos 行 */
 export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }

@@ -11,7 +11,7 @@ const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 
 type Params = Promise<{ slug: string }>;
 
-/** 站主给已有活动补图；一次请求一张，前端多选时循环调用 */
+/** 主理人给已有活动补图；一次请求一张，前端多选时循环调用 */
 export async function POST(request: Request, { params }: { params: Params }) {
   const denied = await guardAdmin();
   if (denied) return denied;
