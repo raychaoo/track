@@ -140,8 +140,10 @@ export function describeRoute(points: TrackPoint[]): RouteRegion | null {
   );
   if (!valid.length) return null;
 
-  // 最多采样 320 个点，长距离轨迹也不会拖慢服务端渲染
-  const stride = Math.max(1, Math.ceil(valid.length / 320));
+  // 最多采样 120 个点。这个数是 CPU 与精度的折中：免费版 Workers 单请求只有 10ms CPU，
+  // 82 条轨迹 × 320 个采样点会顶到上限（Error 1102）；按里程加权判定省份时 120 个点足够，
+  // 边界城市偶尔会少识别一个，但不会影响主省份。
+  const stride = Math.max(1, Math.ceil(valid.length / 120));
   const hits = new Map<string, Hit>();
   let totalKm = 0;
   let previous: TrackPoint | null = null;
