@@ -24,6 +24,8 @@ export interface TrackListItem {
   maxSpeedKmh: number | null;
   avgHr: number | null;
   maxHr: number | null;
+  /** 站长已隐藏：只对站长显示，带「已隐藏」标记 */
+  visible: boolean;
   preview: string;
 }
 
@@ -43,6 +45,8 @@ interface Props {
   totalKm: number;
   totalElev: number;
   maxAlt: number;
+  /** 站长登录后可以看到被隐藏的轨迹（便于恢复），汇总数字仍是公开口径 */
+  admin: boolean;
 }
 
 const DOT: Record<string, string> = {
@@ -82,6 +86,7 @@ export function TrackExplorer({
   totalKm,
   totalElev,
   maxAlt,
+  admin,
 }: Props) {
   const [selection, setSelection] = useState<{ slug: string; nonce: number } | null>(null);
   const [focus, setFocus] = useState<{ slug: string; nonce: number } | null>(null);
@@ -155,6 +160,11 @@ export function TrackExplorer({
           <p className="text-[11px] text-muted-foreground">
             {items.length} 条历史路线 · {query ? `搜索「${query}」` : (region ?? "全国分布")}
           </p>
+          {admin ? (
+            <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">
+              站长视图：已隐藏的轨迹仍会列出（带标记），但不会进入任何统计。
+            </p>
+          ) : null}
 
           <TrackSearch initial={query} region={region ?? undefined} sport={sport} />
 
@@ -244,7 +254,8 @@ export function TrackExplorer({
                     "group flex w-full items-center gap-2.5 rounded-2xl px-2 py-2 text-left transition-colors",
                     active
                       ? "bg-[var(--brand-soft)] shadow-[inset_0_0_0_1px_rgba(221,116,84,0.22)]"
-                      : "hover:bg-secondary/60"
+                      : "hover:bg-secondary/60",
+                    !item.visible && "opacity-60"
                   )}
                 >
                   <span
@@ -262,6 +273,11 @@ export function TrackExplorer({
                         {SPORT_LABEL[item.sport]}
                       </span>
                       <span className="flex-none text-muted-foreground">{shortDate(item.startedAt)}</span>
+                      {!item.visible ? (
+                        <span className="flex-none rounded-full bg-destructive/10 px-1.5 py-px text-[9px] font-semibold text-destructive">
+                          已隐藏
+                        </span>
+                      ) : null}
                       <span className="truncate text-muted-foreground/85">
                         · {item.region ?? item.location ?? "未标注地点"}
                       </span>
@@ -408,8 +424,15 @@ function RouteCard({
         >
           {SPORT_LABEL[item.sport]}
         </span>
-        <span className="text-[10px] tabular-nums text-muted-foreground">
-          {shortDate(item.startedAt)}
+        <span className="flex items-center gap-1.5">
+          {!item.visible ? (
+            <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[9.5px] font-semibold text-destructive">
+              已隐藏
+            </span>
+          ) : null}
+          <span className="text-[10px] tabular-nums text-muted-foreground">
+            {shortDate(item.startedAt)}
+          </span>
         </span>
       </div>
 
@@ -468,6 +491,11 @@ function MobileRouteBar({ item, onFocus }: { item: TrackListItem; onFocus: () =>
         <div className="flex min-w-0 items-center gap-1.5 text-[10px] text-muted-foreground">
           <span className={cn("flex-none font-semibold", TONE[item.sport])}>{SPORT_LABEL[item.sport]}</span>
           <span className="flex-none">{shortDate(item.startedAt)}</span>
+          {!item.visible ? (
+            <span className="flex-none rounded-full bg-destructive/10 px-1.5 py-px text-[9px] font-semibold text-destructive">
+              已隐藏
+            </span>
+          ) : null}
           <span className="truncate">· {item.region ?? item.location ?? "未标注地点"}</span>
         </div>
         <div className="truncate text-[13px] font-semibold">{item.title}</div>

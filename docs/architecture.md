@@ -1,6 +1,6 @@
 # 架构与数据模型
 
-> 最近更新：2026-12-03。改动涉及 `migrations/0004`~`0008`、导入链路与缓存策略。
+> 最近更新：2026-12-03。改动涉及 `migrations/0004`~`0010`、导入链路、缓存策略与隐私裁剪。
 
 ## 1. 一句话
 
@@ -114,6 +114,8 @@
 | `source` | TEXT | 来源（如「GPX 导入」） |
 | `notes` | TEXT | 活动描述 |
 | `gpx_creator` / `gpx_name` / `gpx_type` | TEXT | GPX 原始元数据 |
+| `visible` | INTEGER | 站长是否公开（1 / 0），默认 1；见第 9 节 |
+| `hide_start_m` / `hide_end_m` | INTEGER | 访客视角起 / 终点隐私裁剪距离（米，100m 步进），默认 0；见第 9.2 节 |
 | `created_at` / `updated_at` | TEXT | 时间戳 |
 
 **轨迹字段**
@@ -171,13 +173,58 @@ OpenNext 的 tag 缓存落库表：`tag`（主键）/ `revalidatedAt` / `stale` 
 
 当前数据：82 条活动聚成 56 组，最大 7 条。
 
-## 9. 权限
+## 9. 隐私
+
+两个隐私策略都刻意放在**客户端**计算（[`lib/privacy.ts`](../lib/privacy.ts)），
+服务端只负责把原始行和 `visible` / `hide_start_m` / `hide_end_m` 读出来。页面上的统计、
+地图、列表全部由客户端视图（`OverviewView` / `TracksView` / `InsightsView` /
+`TrackDetailView`）重算。
+
+### 9.1 轨迹可见性
+
+- 站长在详情页点「隐藏轨迹」→ `PATCH /api/tracks/[slug]` 写 `visible = 0`。
+- 不可见的轨迹：
+  - 访客的列表、地图、详情页、同路线列表里都不出现（详情页显示「已设为私密」）；
+  - **任何人的统计都不计入**（总览、训练分析、全部轨迹的汇总数字、探索网格、心率区间）；
+  - 站长仍能在 `/tracks` 看到它们（带「已隐藏」标记）并恢复，但汇总数字仍是公开口径。
+- 本地开发没有 D1 时，切换结果写到 `data/local-privacy.json`。
+- 部署前记得应用 `0009` / `0010`：`npx wrangler d1 migrations apply track-db --remote`，
+  否则所有查询新列的页面都会报错。
+
+### 9.2 起终点隐私裁剪
+
+每条活动由站长在**导入页**或**详情页「隐私」弹窗**设置两个独立的距离：
+
+- `hideStartM`：起点周围隐藏多少米；
+- `hideEndM`：终点周围隐藏多少米；
+- `0` = 不隐藏；最小 100m、最大 20km，可同时开启；默认 0。
+
+访客看到的轨迹会经过 `maskRouteForVisitor(points, config)`：
+
+```
+以起点 P0 为圆心、半径 hideStartM 的圆
+以终点 Pn 为圆心、半径 hideEndM 的圆
+从轨迹两头连续切掉落在任一圆内的点
+```
+
+- 用直线（Haversine）距离，不按累计里程。
+- 如果轨迹末尾又绕回起点保密圈，也会一并裁掉，避免从另一头反推。
+- 只切首尾连续段：如果逐点过滤，轨迹中途再次穿过保密圈会留下断点，
+  折线会把断点直接连起来，反而在图上画出穿过保密圈的弦。
+- 裁完不足 2 个点时，地图位置显示「轨迹已按隐私策略隐藏」，统计数字不变。
+- 作用范围：详情地图、回放、海拔剖面、列表缩略图、总览 / 全部轨迹的叠加地图、
+  同路线对比里的幽灵轨迹；距离、爬升、心率等数字与 `splits` 保持完整口径。
+- **海报导出不做裁剪**，始终按完整轨迹绘制。
+- 站长登录后看到完整轨迹，详情页顶部会显示当前的裁剪距离；隐私弹窗里有访客视角预览。
+- 整条轨迹的 `visible` 与起终点裁剪相互独立：先看整条是否可见，再对可见的轨迹做裁剪。
+
+## 10. 权限
 
 只读 + 单人写入：访客全部只读；`/import` 用 `ADMIN_TOKEN`（Worker secret）登录，
 签发 HttpOnly 签名 cookie；写接口在服务端二次校验。没有用户表。
 详见 [`admin-import.md`](./admin-import.md)。
 
-## 10. 常用命令
+## 11. 常用命令
 
 ```bash
 # 数据库迁移（本地 / 线上）
@@ -198,7 +245,7 @@ node scripts/regroup-routes.mjs
 npx wrangler d1 execute track-db --remote --file data/regroup.sql
 ```
 
-## 11. 已知取舍 / 后续
+## 12. 已知取舍 / 后续
 
 - `/insights` 的探索度是用 `overview_json`（原始点）算的，与逐点计算几乎一致，
   但严格说仍是近似。
@@ -206,3 +253,5 @@ npx wrangler d1 execute track-db --remote --file data/regroup.sql
   可把坐标改成 base64 的 float64 二进制：体积相近，解码比 `JSON.parse` 快一个数量级。
 - 页面全是动态渲染，没有整页 ISR；TTFB 约 250–450ms。要再快只有把筛选移到客户端
   或引入 PPR。
+- 按需求，可见性过滤、统计与 1km 裁剪都在客户端完成，服务端仍会把完整轨迹下发给浏览器。
+  这能挡住普通浏览，但不是硬隐私边界（直接抓 RSC payload / GPX 接口仍能拿到原始数据）。

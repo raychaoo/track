@@ -104,6 +104,12 @@ export interface Activity {
   region?: RouteRegion | null;
   /** 同一条路线的分组 id（导入时按起点/距离/运动类型归组） */
   routeGroup?: string | null;
+  /** 站长是否公开这条轨迹；不可见的轨迹不参与任何统计，访客也看不到 */
+  visible: boolean;
+  /** 访客视角：起点周围按直线距离隐藏多少米（0 = 不隐藏，100m 步进） */
+  hideStartM: number;
+  /** 访客视角：终点周围按直线距离隐藏多少米（0 = 不隐藏，100m 步进） */
+  hideEndM: number;
   weather: WeatherDaily | null;
   photos: Photo[];
 }

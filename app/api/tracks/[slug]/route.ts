@@ -2,6 +2,16 @@ import { revalidateTag } from "next/cache";
 import { guardAdmin } from "@/lib/auth/guard";
 import { ACTIVITIES_TAG } from "@/lib/db";
 import { getD1 } from "@/lib/db/raw";
+import { normalizePrivacyMeters } from "@/lib/privacy";
+
+interface PatchBody {
+  title?: string;
+  notes?: string;
+  location?: string;
+  visible?: boolean;
+  hideStartM?: number;
+  hideEndM?: number;
+}
 
 export async function PATCH(
   request: Request,
@@ -11,13 +21,32 @@ export async function PATCH(
   if (denied) return denied;
 
   const { slug } = await params;
-  const body = (await request.json().catch(() => null)) as
-    | { title?: string; notes?: string; location?: string }
-    | null;
+  const body = (await request.json().catch(() => null)) as PatchBody | null;
   if (!body) return Response.json({ error: "请求格式不对" }, { status: 400 });
+
+  const hasTextFields =
+    typeof body.title === "string" ||
+    typeof body.notes === "string" ||
+    typeof body.location === "string";
+  const hasVisibility = typeof body.visible === "boolean";
+  const hasHideStart = typeof body.hideStartM === "number";
+  const hasHideEnd = typeof body.hideEndM === "number";
+  const hasPrivacy = hasVisibility || hasHideStart || hasHideEnd;
 
   const db = await getD1();
   if (!db) {
+    // 本地 next dev 没有 D1：隐私设置可以落到 data/local-privacy.json
+    if (hasPrivacy && !hasTextFields) {
+      const { setLocalPrivacy } = await import("@/lib/db/local-write");
+      await setLocalPrivacy(slug, {
+        ...(hasVisibility ? { visible: body.visible } : {}),
+        ...(hasHideStart ? { hideStartM: normalizePrivacyMeters(body.hideStartM) } : {}),
+        ...(hasHideEnd ? { hideEndM: normalizePrivacyMeters(body.hideEndM) } : {}),
+      });
+      // expire: 0 = 立即过期（不是 "max" 的 stale-while-revalidate）
+      revalidateTag(ACTIVITIES_TAG, { expire: 0 });
+      return Response.json({ ok: true });
+    }
     return Response.json(
       { error: "编辑需要 D1：本地请用 wrangler 起 D1，或部署后再改。" },
       { status: 503 }
@@ -38,6 +67,18 @@ export async function PATCH(
     fields.push("location = ?");
     values.push(body.location.trim() || null);
   }
+  if (hasVisibility) {
+    fields.push("visible = ?");
+    values.push(body.visible ? 1 : 0);
+  }
+  if (hasHideStart) {
+    fields.push("hide_start_m = ?");
+    values.push(normalizePrivacyMeters(body.hideStartM));
+  }
+  if (hasHideEnd) {
+    fields.push("hide_end_m = ?");
+    values.push(normalizePrivacyMeters(body.hideEndM));
+  }
   if (!fields.length) return Response.json({ error: "没有要更新的字段" }, { status: 400 });
 
   fields.push("updated_at = datetime('now')");
@@ -46,7 +87,8 @@ export async function PATCH(
     .bind(...values, slug)
     .run();
 
-  // 标题 / 备注 / 地点都在列表与详情里出现，改完立刻让缓存失效
-  revalidateTag(ACTIVITIES_TAG, "max");
+  // 标题 / 备注 / 地点 / 可见性 / 隐私裁剪都会影响页面，改完立刻让缓存失效。
+  // 这里不用 "max"（stale-while-revalidate）：切换后下一次请求就应该看到新口径。
+  revalidateTag(ACTIVITIES_TAG, { expire: 0 });
   return Response.json({ ok: true });
 }

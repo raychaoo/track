@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { TrackExplorer, type TrackListItem } from "@/components/tracks/TrackExplorer";
+import { TracksView } from "@/components/tracks/TracksView";
+import { isAdmin } from "@/lib/auth/guard";
 import { listCardsCached, listSummariesCached } from "@/lib/db";
+import { stripPreview } from "@/lib/data/client";
 import { overviewPoints } from "@/lib/map/simplify";
-import { isPlaceholderLocation, type RouteRegion } from "@/lib/geo/regions";
-import { compactPreview } from "@/lib/map/preview";
-import type { Sport } from "@/lib/types";
 
 export const metadata: Metadata = {
   title: "全部轨迹",
@@ -18,100 +17,24 @@ function first(v: string | string[] | undefined) {
   return Array.isArray(v) ? v[0] : v;
 }
 
-function regionKey(region: RouteRegion | undefined, location: string | null): string {
-  return region?.provinceShort ?? location?.split(" · ")[0] ?? "未标注";
-}
-
 export default async function TracksPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
-  const regionParam = first(sp.region);
-  const sportParam = first(sp.sport);
-  const query = (first(sp.q) ?? "").trim();
-  const sport: Sport | "all" =
-    sportParam === "cycling" || sportParam === "hiking" || sportParam === "other"
-      ? sportParam
-      : "all";
+  const [all, cards, admin] = await Promise.all([
+    listSummariesCached(),
+    listCardsCached(),
+    isAdmin(),
+  ]);
 
-  const [all, cards] = await Promise.all([listSummariesCached(), listCardsCached()]);
-
-  // 旧数据没有地点字段：省份 / 城市在导入时就已经算好写进 region_json，
-  // 这里只读一列，不再对每条轨迹在 369 个城市多边形里反查（那是 40–80ms CPU）。
-  const cardBySlug = new Map(cards.map((card) => [card.slug, card]));
-
-  const withRegion = all.map((activity) => {
-    const region = activity.region ?? null;
-    const noPoints = (cardBySlug.get(activity.slug)?.pointCount ?? 0) < 2;
-    const location = isPlaceholderLocation(activity.location)
-      ? (region?.label ?? (noPoints ? "无轨迹数据" : null))
-      : activity.location!.trim();
-    return { activity, region, location, area: regionKey(region ?? undefined, location) };
-  });
-
-  const scoped = withRegion.filter(
-    ({ activity }) => sport === "all" || activity.sport === sport
-  );
-  const regions = new Map<string, number>();
-  for (const row of scoped) {
-    const key = row.area || "未标注";
-    regions.set(key, (regions.get(key) ?? 0) + 1);
-  }
-  const regionRows = [...regions.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 8)
-    .map(([name, count]) => ({ name, count }));
-
-  const q = query.toLowerCase();
-  const list = scoped
-    .filter((row) => (regionParam ? row.area === regionParam : true))
-    .filter(({ activity, location, region }) =>
-      q
-        ? activity.title.toLowerCase().includes(q) ||
-          (location ?? "").toLowerCase().includes(q) ||
-          (region?.cities.join(" ") ?? "").toLowerCase().includes(q) ||
-          activity.startedAt.includes(q)
-        : true
-    );
-
-  const slugs = new Set(list.map(({ activity }) => activity.slug));
-  // 和首页一样只送轮廓：完整点集会让这一页的 HTML 到 5MB 以上。
-  const mapRoutes = cards
-    .filter((card) => slugs.has(card.slug))
-    .map((card) => ({ slug: card.slug, sport: card.sport, points: overviewPoints(card.points) }));
-
-  const items: TrackListItem[] = list.map(({ activity, region, location }) => ({
-    slug: activity.slug,
-    sport: activity.sport,
-    title: activity.title,
-    location,
-    region: region?.shortLabel ?? null,
-    startedAt: activity.startedAt,
-    distanceKm: activity.distanceKm,
-    elevationGainM: activity.elevationGainM,
-    maxAltitudeM: activity.maxAltitudeM,
-    maxSpeedKmh: activity.maxSpeedKmh,
-    avgHr: activity.avgHr,
-    maxHr: activity.maxHr,
-    preview: compactPreview(activity.preview),
-  }));
-
-  const totalKm = list.reduce((s, row) => s + row.activity.distanceKm, 0);
-  const totalElev = list.reduce((s, row) => s + (row.activity.elevationGainM ?? 0), 0);
-  const maxAlt = Math.max(0, ...list.map((row) => row.activity.maxAltitudeM ?? 0));
-
+  // 过滤、汇总、缩略图与 1km 裁剪都在客户端完成（隐私逻辑不下沉到服务端）。
   return (
-    <TrackExplorer
-      // 筛选条件变化时重置选中态，避免地图聚焦在已被筛掉的轨迹上
-      key={[regionParam ?? "all", sport, query].join("|")}
-      items={items}
-      routes={mapRoutes}
-      query={query}
-      region={regionParam ?? null}
-      sport={sport}
-      scopedCount={scoped.length}
-      regions={regionRows}
-      totalKm={totalKm}
-      totalElev={totalElev}
-      maxAlt={maxAlt}
+    <TracksView
+      all={stripPreview(all)}
+      // 抽稀只影响传输体积（不是隐私逻辑），1km 裁剪仍在客户端做
+      cards={cards.map((card) => ({ ...card, points: overviewPoints(card.points) }))}
+      admin={admin}
+      query={(first(sp.q) ?? "").trim()}
+      regionParam={first(sp.region)}
+      sportParam={first(sp.sport)}
     />
   );
 }

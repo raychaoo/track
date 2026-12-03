@@ -22,6 +22,9 @@ export interface RouteSummary {
   startedAt: string;
   distanceKm: number;
   durationSec: number;
+  visible: boolean;
+  hideStartM: number;
+  hideEndM: number;
   points: Activity["route"]["points"];
   bounds: Activity["route"]["bounds"];
 }
@@ -38,6 +41,9 @@ export interface RouteCard {
   /** 各心率区间的秒数（导入时算好） */
   hrZoneSeconds: number[];
   region: ActivitySummary["region"];
+  visible: boolean;
+  hideStartM: number;
+  hideEndM: number;
   /** 抽稀后的几何，只含经纬度 */
   points: TrackPoint[];
 }
@@ -54,4 +60,7 @@ export interface RouteHead {
   startLat: number | null;
   startLon: number | null;
   routeGroup: string | null;
+  visible: boolean;
+  hideStartM: number;
+  hideEndM: number;
 }

@@ -12,6 +12,7 @@ import type { Activity, Photo, Sport, TrackPoint } from "@/lib/types";
 const DATA_DIR = path.join(process.cwd(), "data");
 const FILE = path.join(DATA_DIR, "local-activities.json");
 const PHOTOS_FILE = path.join(DATA_DIR, "local-photos.json");
+const PRIVACY_FILE = path.join(DATA_DIR, "local-privacy.json");
 const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
 
 interface LocalFile {
@@ -31,6 +32,9 @@ export interface LocalWriteInput {
   gpxCreator: string | null;
   gpxName: string | null;
   gpxType: string | null;
+  /** 站长在导入页设置的起 / 终点隐私裁剪（米） */
+  hideStartM?: number;
+  hideEndM?: number;
 }
 
 export interface LocalWriteResult {
@@ -144,6 +148,9 @@ export async function writeLocalImport(
       bounds: boundsOf(input.points),
       preview: previewPath(input.points),
     },
+    visible: true,
+    hideStartM: input.hideStartM ?? 0,
+    hideEndM: input.hideEndM ?? 0,
     weather: null,
     photos,
   };
@@ -265,6 +272,32 @@ export async function readLocalPhoto(key: string): Promise<Buffer | null> {
   } catch {
     return null;
   }
+}
+
+export interface LocalPrivacyPatch {
+  visible?: boolean;
+  hideStartM?: number;
+  hideEndM?: number;
+}
+
+/** 本地开发时把站长的隐私设置写进 data/local-privacy.json（线上走 D1） */
+export async function setLocalPrivacy(slug: string, patch: LocalPrivacyPatch): Promise<void> {
+  let map: Record<string, boolean | LocalPrivacyPatch> = {};
+  try {
+    const parsed = JSON.parse(await fs.readFile(PRIVACY_FILE, "utf8")) as Record<
+      string,
+      boolean | LocalPrivacyPatch
+    >;
+    if (parsed && typeof parsed === "object") map = parsed;
+  } catch {
+    /* 第一次修改 */
+  }
+  const current = map[slug];
+  const merged: LocalPrivacyPatch =
+    typeof current === "boolean" ? { visible: current } : { ...(current ?? {}) };
+  map[slug] = { ...merged, ...patch };
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(PRIVACY_FILE, JSON.stringify(map), "utf8");
 }
 
 export function mimeFromName(name: string): string {

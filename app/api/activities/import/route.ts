@@ -6,6 +6,7 @@ import type { D1Database } from "@/lib/db/d1";
 import { resolveLocation } from "@/lib/geo/regions";
 import { resampleTrack } from "@/lib/geo/similarity";
 import { hrZoneSeconds } from "@/lib/data/insights";
+import { normalizePrivacyMeters } from "@/lib/privacy";
 import type { RouteRegion } from "@/lib/geo/regions";
 import {
   boundsOf,
@@ -45,6 +46,9 @@ interface InsertInput {
   routeGroup?: string | null;
   region?: RouteRegion | null;
   overview?: [number, number][];
+  /** 站长在导入页设置的起 / 终点隐私裁剪（米） */
+  hideStartM: number;
+  hideEndM: number;
 }
 
 interface LegacyResult {
@@ -131,8 +135,9 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
         avg_temp_c, min_temp_c, max_temp_c, avg_cadence, max_cadence, avg_power,
         max_power, calories, source, notes, gpx_creator, gpx_name, gpx_type,
         route_json, bounds_json, preview, region_json, route_group,
-        overview_json, point_count, start_lat, start_lon, route_sig_json, hr_zones_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        overview_json, point_count, start_lat, start_lon, route_sig_json, hr_zones_json,
+        hide_start_m, hide_end_m)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -177,7 +182,9 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
       input.overview?.[0]?.[0] ?? null,
       input.overview?.[0]?.[1] ?? null,
       JSON.stringify(resampleTrack(input.points)),
-      JSON.stringify(hrZoneSeconds(input.points, input.stats.durationSec))
+      JSON.stringify(hrZoneSeconds(input.points, input.stats.durationSec)),
+      normalizePrivacyMeters(input.hideStartM),
+      normalizePrivacyMeters(input.hideEndM)
     )
     .run();
 
@@ -226,6 +233,8 @@ async function confirmImport(
   const gpxCreator = cleanMeta(payload.gpxCreator, 120);
   const gpxName = cleanMeta(payload.gpxName, 160);
   const gpxType = cleanMeta(payload.gpxType, 80);
+  const hideStartM = normalizePrivacyMeters(payload.hideStartM);
+  const hideEndM = normalizePrivacyMeters(payload.hideEndM);
 
   let slug: string;
   let photoResult: ImportPhotoResult;
@@ -261,6 +270,8 @@ async function confirmImport(
       region: payload.region ?? null,
       // 归组由用户在导入页决定：带 group 就并入，否则新建一个
       routeGroup: payload.routeGroup ?? newRouteGroupId(),
+      hideStartM,
+      hideEndM,
     });
 
     await db
@@ -292,6 +303,8 @@ async function confirmImport(
         gpxCreator,
         gpxName,
         gpxType,
+        hideStartM,
+        hideEndM,
       },
       photo
     );
@@ -345,6 +358,8 @@ async function legacyBatch(db: D1Database | null, form: FormData): Promise<Respo
           gpxCreator: cleanMeta(parsed.creator, 120),
           gpxName: cleanMeta(parsed.name, 160),
           gpxType: cleanMeta(parsed.gpxType, 80),
+          hideStartM: 0,
+          hideEndM: 0,
         });
 
         await db
@@ -367,6 +382,8 @@ async function legacyBatch(db: D1Database | null, form: FormData): Promise<Respo
             gpxCreator: cleanMeta(parsed.creator, 120),
             gpxName: cleanMeta(parsed.name, 160),
             gpxType: cleanMeta(parsed.gpxType, 80),
+            hideStartM: 0,
+            hideEndM: 0,
           },
           null
         );

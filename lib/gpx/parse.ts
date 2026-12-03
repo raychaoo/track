@@ -366,30 +366,5 @@ export function summarize(points: TrackPoint[], startTime: string | null, endTim
   };
 }
 
-/** 1024×1024 归一化折线，列表缩略图与导入预览共用 */
-export function previewPath(points: TrackPoint[]): string {
-  if (!points.length) return "";
-  const lats = points.map((p) => p[0]);
-  const lons = points.map((p) => p[1]);
-  const minLat = Math.min(...lats);
-  const maxLat = Math.max(...lats);
-  const minLon = Math.min(...lons);
-  const maxLon = Math.max(...lons);
-  const size = 1024;
-  const pad = 64;
-  const spanLat = Math.max(maxLat - minLat, 1e-6);
-  const spanLon = Math.max(maxLon - minLon, 1e-6);
-  // 经度按纬度余弦压缩，避免高纬度轨迹被拉扁
-  const kx = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180);
-  const scale = Math.min((size - pad * 2) / (spanLon * kx), (size - pad * 2) / spanLat);
-  const offsetX = (size - spanLon * kx * scale) / 2;
-  const offsetY = (size - spanLat * scale) / 2;
-
-  let d = "";
-  for (let i = 0; i < points.length; i += 1) {
-    const x = offsetX + (points[i][1] - minLon) * kx * scale;
-    const y = size - (offsetY + (points[i][0] - minLat) * scale);
-    d += `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
-  }
-  return d;
-}
+/** 1024×1024 归一化折线，列表缩略图与导入预览共用（实现见 lib/map/preview.ts） */
+export { routePreviewPath as previewPath } from "@/lib/map/preview";

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, ImagePlus, Loader2, MapPin, Upload, X } from "lucide-react";
 import { TrackMap } from "@/components/map/TrackMap";
+import { PrivacyFields } from "@/components/privacy/PrivacyFields";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -55,6 +56,9 @@ interface FormState {
   location: string;
   date: string;
   notes: string;
+  /** 访客视角的起 / 终点隐藏距离（米，0 = 不隐藏） */
+  hideStartM: number;
+  hideEndM: number;
 }
 
 interface DoneState {
@@ -70,6 +74,8 @@ function emptyForm(): FormState {
     location: "",
     date: new Date().toISOString().slice(0, 10),
     notes: "",
+    hideStartM: 0,
+    hideEndM: 0,
   };
 }
 
@@ -160,6 +166,8 @@ export function ImportPanel() {
         location: json.location ?? "",
         date: json.startedAt.slice(0, 10),
         notes: `手动导入：${json.fileName}，原始 ${json.rawPointCount} 个 GPS 轨迹点。`,
+        hideStartM: 0,
+        hideEndM: 0,
       });
       // 解析完再算一次「像不像已有路线」；这一步也在 loading 里，避免用户以为卡住
       try {
@@ -254,6 +262,9 @@ export function ImportPanel() {
       gpxCreator: preview.creator,
       gpxName: preview.title,
       gpxType: preview.gpxType,
+      // 隐私裁剪：只存配置，实际裁剪由访客端的客户端视图完成
+      hideStartM: form.hideStartM,
+      hideEndM: form.hideEndM,
     };
 
     const body = new FormData();
@@ -614,6 +625,22 @@ export function ImportPanel() {
                   className={cn(INPUT, "h-auto min-h-[72px] resize-none py-2 leading-relaxed")}
                 />
               </Field>
+
+              <div className="col-span-2 rounded-xl border border-border/60 bg-secondary/25 px-3 py-2.5">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-medium text-muted-foreground">
+                    隐私裁剪 · 访客视角
+                  </span>
+                  <span className="text-[9.5px] text-muted-foreground/80">
+                    导入后也能在详情页修改
+                  </span>
+                </div>
+                <PrivacyFields
+                  value={{ hideStartM: form.hideStartM, hideEndM: form.hideEndM }}
+                  onChange={(next) => setForm((f) => ({ ...f, ...next }))}
+                  disabled={!preview}
+                />
+              </div>
 
               {(phase === "parsing" || phase === "saving") && (
                 <div className="col-span-2 flex items-center gap-2 rounded-xl bg-secondary/60 px-3 py-2 text-[11.5px] font-medium">

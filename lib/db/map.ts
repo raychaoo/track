@@ -43,6 +43,11 @@ export interface ActivityRow {
   preview: string;
   region_json?: string | null;
   route_group?: string | null;
+  /** 0 = 站长已隐藏，不进入统计也不对访客展示 */
+  visible?: number | null;
+  /** 访客视角起 / 终点裁剪距离（米） */
+  hide_start_m?: number | null;
+  hide_end_m?: number | null;
   /** 列表查询用子查询带出来的图片数量 */
   photo_count?: number;
 }
@@ -101,6 +106,9 @@ export function rowToSummary(row: ActivityRow): ActivitySummary {
     weather: null,
     region: parseRegion(row.region_json),
     routeGroup: row.route_group ?? null,
+    visible: row.visible !== 0,
+    hideStartM: row.hide_start_m ?? 0,
+    hideEndM: row.hide_end_m ?? 0,
     preview: row.preview,
     photoCount: row.photo_count ?? 0,
   };

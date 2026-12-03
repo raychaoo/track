@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describeRoute } from "@/lib/geo/regions";
 import { overviewPoints } from "@/lib/map/simplify";
+import { normalizePrivacyMeters } from "@/lib/privacy";
 import type { Activity, ActivitySummary, Photo } from "@/lib/types";
 import type { ActivityStore, RouteCard, RouteHead } from "./store";
 
@@ -15,6 +16,30 @@ let cacheStamp = "";
 const SEED_FILE = path.join(process.cwd(), "data", "seed.json");
 const LOCAL_FILE = path.join(process.cwd(), "data", "local-activities.json");
 const PHOTOS_FILE = path.join(process.cwd(), "data", "local-photos.json");
+/** 本地开发没有 D1 时，站长的可见性 / 隐私裁剪设置记录在这里 */
+const PRIVACY_FILE = path.join(process.cwd(), "data", "local-privacy.json");
+
+interface LocalPrivacyEntry {
+  visible?: boolean;
+  hideStartM?: number;
+  hideEndM?: number;
+}
+type LocalPrivacyMap = Record<string, boolean | LocalPrivacyEntry>;
+
+/** 兼容旧的布尔写法（只存可见性），并补齐裁剪字段 */
+function privacyOf(
+  activity: Activity,
+  overrides: LocalPrivacyMap
+): { visible: boolean; hideStartM: number; hideEndM: number } {
+  const raw = overrides[activity.slug];
+  const entry: LocalPrivacyEntry =
+    typeof raw === "boolean" ? { visible: raw } : (raw ?? {});
+  return {
+    visible: entry.visible ?? activity.visible !== false,
+    hideStartM: normalizePrivacyMeters(entry.hideStartM ?? activity.hideStartM ?? 0),
+    hideEndM: normalizePrivacyMeters(entry.hideEndM ?? activity.hideEndM ?? 0),
+  };
+}
 
 function stampOf(file: string): string {
   try {
@@ -25,8 +50,8 @@ function stampOf(file: string): string {
 }
 
 function load(): Activity[] {
-  // 本地导入会写 local-activities.json，用 mtime 做缓存键，导入后刷新页面即可看到
-  const stamp = `${stampOf(SEED_FILE)}:${stampOf(LOCAL_FILE)}:${stampOf(PHOTOS_FILE)}`;
+  // 本地导入 / 可见性切换都会写文件，用 mtime 做缓存键，改完刷新页面即可看到
+  const stamp = `${stampOf(SEED_FILE)}:${stampOf(LOCAL_FILE)}:${stampOf(PHOTOS_FILE)}:${stampOf(PRIVACY_FILE)}`;
   if (cache && cacheStamp === stamp) return cache;
 
   const parsed = JSON.parse(fs.readFileSync(SEED_FILE, "utf8")) as { activities: Activity[] };
@@ -46,10 +71,19 @@ function load(): Activity[] {
     /* 还没给 seed 活动补过图 */
   }
 
+  let privacy: LocalPrivacyMap = {};
+  try {
+    const stored = JSON.parse(fs.readFileSync(PRIVACY_FILE, "utf8")) as LocalPrivacyMap;
+    if (stored && typeof stored === "object") privacy = stored;
+  } catch {
+    /* 没有手动改过可见性 / 裁剪 */
+  }
+
   cache = [...local, ...parsed.activities]
     .map((activity) => {
       const extra = photoOverrides[activity.slug];
-      if (!extra?.length) return activity;
+      const settings = privacyOf(activity, privacy);
+      if (!extra?.length) return { ...activity, ...settings };
       // 按 id 去重：seed 里已带的照片与本地覆盖表可能指向同一张，
       // 直接拼接会让详情页把同一张图渲染多次。
       const seen = new Set<string>();
@@ -58,7 +92,7 @@ function load(): Activity[] {
         seen.add(photo.id);
         return true;
       });
-      return { ...activity, photos };
+      return { ...activity, ...settings, photos };
     })
     .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
   cacheStamp = stamp;
@@ -93,6 +127,9 @@ export function createLocalStore(): ActivityStore {
         startedAt: a.startedAt,
         distanceKm: a.distanceKm,
         durationSec: a.durationSec,
+        visible: a.visible,
+        hideStartM: a.hideStartM,
+        hideEndM: a.hideEndM,
         points: a.route.points,
         bounds: a.route.bounds,
       }));
@@ -109,6 +146,9 @@ export function createLocalStore(): ActivityStore {
         pointCount: a.route.points.length,
         hrZoneSeconds: [],
         region: withRegion(a).region ?? null,
+        visible: a.visible,
+        hideStartM: a.hideStartM,
+        hideEndM: a.hideEndM,
         points: overviewPoints(a.route.points),
       }));
     },
@@ -127,6 +167,9 @@ export function createLocalStore(): ActivityStore {
           startLat: first?.[0] ?? null,
           startLon: first?.[1] ?? null,
           routeGroup: null,
+          visible: a.visible,
+          hideStartM: a.hideStartM,
+          hideEndM: a.hideEndM,
         };
       });
     },

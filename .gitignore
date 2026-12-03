@@ -30,6 +30,7 @@ data/seed.synthetic.json
 # 本地 next dev 的导入结果（没有 D1 时的兜底）
 data/local-activities.json
 data/local-photos.json
+data/local-privacy.json
 data/uploads/
 
 # Strava 抓取：会话凭证与原始响应绝不入库

@@ -41,9 +41,9 @@ const themeScript = `
 `;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // 顶栏的年份筛选需要全量年份
+  // 顶栏的年份筛选只展示公开轨迹的年份（隐藏轨迹不应通过年份筛选露出痕迹）
   const all = await listSummariesCached();
-  const years = listYears(all);
+  const years = listYears(all.filter((activity) => activity.visible));
   return (
     <html lang="zh-CN" data-theme="light" suppressHydrationWarning>
       <head>
