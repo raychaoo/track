@@ -11,11 +11,26 @@ const DOT: Record<Sport, string> = {
   other: "bg-other",
 };
 
+/** 只挑表格真正用到的字段：整份 ActivitySummary 含 preview（单条可到 9KB）与天气，
+ *  作为 props 传给客户端组件时会被整段序列化进 HTML。 */
+export type LedgerRow = Pick<
+  ActivitySummary,
+  | "slug"
+  | "title"
+  | "sport"
+  | "startedAt"
+  | "location"
+  | "distanceKm"
+  | "durationSec"
+  | "elevationGainM"
+  | "avgHr"
+>;
+
 export function Ledger({
   activities,
   limit = 10,
 }: {
-  activities: ActivitySummary[];
+  activities: LedgerRow[];
   limit?: number;
 }) {
   const [query, setQuery] = useState("");

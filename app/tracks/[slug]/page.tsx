@@ -14,7 +14,7 @@ import { WeatherLine } from "@/components/tracks/WeatherLine";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { isAdmin } from "@/lib/auth/guard";
-import { getStore } from "@/lib/db";
+import { getStore, listRoutesCached, listSummariesCached } from "@/lib/db";
 import { hrZones } from "@/lib/data/insights";
 import { compareAtKm, findSameRoute } from "@/lib/data/sameRoute";
 import { computeSplits, formatSplitTime } from "@/lib/data/splits";
@@ -74,8 +74,8 @@ export default async function TrackPage({
   const store = await getStore();
   const [activity, all, routes, admin] = await Promise.all([
     store.getBySlug(slug),
-    store.listSummaries(),
-    store.listRoutes(),
+    listSummariesCached(),
+    listRoutesCached(),
     isAdmin(),
   ]);
   if (!activity) notFound();

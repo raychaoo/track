@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { TrackExplorer, type TrackListItem } from "@/components/tracks/TrackExplorer";
-import { getStore } from "@/lib/db";
+import { listRoutesCached, listSummariesCached } from "@/lib/db";
 import { describeRoute, isPlaceholderLocation, type RouteRegion } from "@/lib/geo/regions";
+import { overviewPoints } from "@/lib/map/simplify";
+import { compactPreview } from "@/lib/map/preview";
 import type { Sport } from "@/lib/types";
 
 export const metadata: Metadata = {
@@ -30,8 +32,7 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
       ? sportParam
       : "all";
 
-  const store = await getStore();
-  const [all, routes] = await Promise.all([store.listSummaries(), store.listRoutes()]);
+  const [all, routes] = await Promise.all([listSummariesCached(), listRoutesCached()]);
 
   // 旧数据没有地点字段：直接按轨迹点离线反查省份 / 途经城市，不依赖外部地理编码服务
   const routeBySlug = new Map(routes.map((route) => [route.slug, route]));
@@ -73,7 +74,10 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
     );
 
   const slugs = new Set(list.map(({ activity }) => activity.slug));
-  const mapRoutes = routes.filter((r) => slugs.has(r.slug));
+  // 和首页一样只送轮廓：完整点集会让这一页的 HTML 到 5MB 以上。
+  const mapRoutes = routes
+    .filter((r) => slugs.has(r.slug))
+    .map((r) => ({ slug: r.slug, sport: r.sport, points: overviewPoints(r.points) }));
 
   const items: TrackListItem[] = list.map(({ activity, region, location }) => ({
     slug: activity.slug,
@@ -88,7 +92,7 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
     maxSpeedKmh: activity.maxSpeedKmh,
     avgHr: activity.avgHr,
     maxHr: activity.maxHr,
-    preview: activity.preview,
+    preview: compactPreview(activity.preview),
   }));
 
   const totalKm = list.reduce((s, row) => s + row.activity.distanceKm, 0);

@@ -9,7 +9,7 @@ import { SportCard } from "@/components/overview/SportCard";
 import { YearChart } from "@/components/overview/YearChart";
 import { KpiPanel } from "@/components/kpi/KpiPanel";
 import { Button } from "@/components/ui/button";
-import { getStore } from "@/lib/db";
+import { listRoutesCached, listSummariesCached } from "@/lib/db";
 import {
   buildMonthSeries,
   computeOverview,
@@ -26,6 +26,7 @@ import {
   yearlyRows,
 } from "@/lib/data/metrics";
 import { SPORT_LABEL } from "@/lib/format";
+import { overviewPoints } from "@/lib/map/simplify";
 import type { Sport } from "@/lib/types";
 
 export const metadata: Metadata = { title: "总览" };
@@ -42,8 +43,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
   const yearParam = first(sp.year);
   const sportParam = first(sp.sport);
 
-  const store = await getStore();
-  const [all, routes] = await Promise.all([store.listSummaries(), store.listRoutes()]);
+  const [all, routes] = await Promise.all([listSummariesCached(), listRoutesCached()]);
   const years = listYears(all);
 
   const year = yearParam && years.includes(yearParam) ? yearParam : null;
@@ -64,11 +64,12 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
     (r) => (!year || r.startedAt.startsWith(year)) && (sport === "all" || r.sport === sport)
   );
   const explore = explorationStats(filteredRoutes);
+  // 概览地图只画轮廓：完整点集（约 6.6 万个点）塞进 RSC payload 会把 HTML 撑到 3.8MB，
+  // 抽稀 + 只留经纬度后体积降到十分之一，视觉上看不出差别。
   const mapRoutes = filteredRoutes.map((r) => ({
     slug: r.slug,
     sport: r.sport,
-    title: r.title,
-    points: r.points,
+    points: overviewPoints(r.points),
   }));
 
   const cycling = list.filter((a) => a.sport === "cycling");
@@ -107,6 +108,19 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
       : `${year ?? range} ${year ? "年度统计" : "全量总览"} · ${
           sport === "all" ? "全运动类型" : SPORT_LABEL[sport]
         }`;
+
+  // 活动记录表只用得到这几列，没必要把 preview / 天气一起塞进 RSC payload。
+  const ledgerRows = list.map((a) => ({
+    slug: a.slug,
+    title: a.title,
+    sport: a.sport,
+    startedAt: a.startedAt,
+    location: a.location,
+    distanceKm: a.distanceKm,
+    durationSec: a.durationSec,
+    elevationGainM: a.elevationGainM,
+    avgHr: a.avgHr,
+  }));
 
   return (
     <div className="pt-6 max-sm:pt-[18px]">
@@ -158,7 +172,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
       </div>
 
       <div className="mt-3.5">
-        <Ledger activities={list} />
+        <Ledger activities={ledgerRows} />
       </div>
     </div>
   );

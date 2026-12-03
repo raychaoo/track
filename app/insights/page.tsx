@@ -9,7 +9,7 @@ import { GearBoard } from "@/components/insights/GearBoard";
 import { HrPyramid } from "@/components/insights/HrPyramid";
 import { LoadChart } from "@/components/insights/LoadChart";
 import { Button } from "@/components/ui/button";
-import { getStore } from "@/lib/db";
+import { listRoutesCached, listSummariesCached } from "@/lib/db";
 import {
   cityBoard,
   climbBuckets,
@@ -26,8 +26,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function InsightsPage() {
-  const store = await getStore();
-  const [list, routes] = await Promise.all([store.listSummaries(), store.listRoutes()]);
+  const [list, routes] = await Promise.all([listSummariesCached(), listRoutesCached()]);
 
   const cycling = efSeries(list, "cycling");
   const hiking = efSeries(list, "hiking");

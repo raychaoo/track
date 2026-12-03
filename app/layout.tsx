@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { TopBar } from "@/components/layout/TopBar";
-import { getStore } from "@/lib/db";
+import { listSummariesCached } from "@/lib/db";
 import { listYears } from "@/lib/data/stats";
 
 export const metadata: Metadata = {
@@ -42,11 +42,24 @@ const themeScript = `
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // 顶栏的年份筛选需要全量年份
-  const [all] = await Promise.all([(await getStore()).listSummaries()]);
+  const all = await listSummariesCached();
   const years = listYears(all);
   return (
     <html lang="zh-CN" data-theme="light" suppressHydrationWarning>
       <head>
+        {/* 字体是 CSS 里 @font-face 引的，浏览器要等 86KB 的 CSS 下载 + 解析完才发现；
+            这里提前声明，等于把这一跳从串行改成了并行。 */}
+        <link
+          rel="preload"
+          href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        {/* 地图瓦片在另一个域名上，先把 DNS 热起来，地图出图更快 */}
+        {[1, 2, 3, 4].map((n) => (
+          <link key={n} rel="dns-prefetch" href={`https://webrd0${n}.is.autonavi.com`} />
+        ))}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
