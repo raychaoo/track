@@ -58,9 +58,13 @@ export const listSummariesCached = cache(
   })
 );
 
-export const listRoutesCached = cache(
-  unstable_cache(async () => (await getStore()).listRoutes(), ["activities-routes"], {
-    tags: [ACTIVITIES_TAG],
-    revalidate: REVALIDATE_SECONDS,
-  })
-);
+/**
+ * 注意：这里**不要**再包 unstable_cache。
+ *
+ * 轨迹数据是一条 ~2.6MB 的 JSON。缓存命中时仍然要把这 2.6MB 反序列化一次，
+ * 叠加 D1 查询里的 JSON.parse，单请求 CPU 直接顶到免费版 10ms 上限（Error 1102）。
+ * 缓存换来的是墙钟时间，代价是 CPU —— CPU 才是这里的瓶颈。
+ * 真正的解法是在导入时把列表页需要的派生数据（省市、抽稀几何）写进库表，
+ * 让页面不再读 route_json；那一步需要一次数据回填，待后续处理。
+ */
+export const listRoutesCached = cache(async () => (await getStore()).listRoutes());
