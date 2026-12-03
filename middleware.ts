@@ -1,0 +1,53 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+/**
+ * 边缘缓存策略（免费套餐下唯一能真正降 CPU 的手段）。
+ *
+ * 背景：本栈热态单请求 CPU 约 12–18ms，已经高于免费版 10ms 上限，并发一上来就会
+ * 出现 503「Worker exceeded resource limits」。而页面本身只读、单人写、每分钟才
+ * 可能变一次 —— 让匿名整页访问直接命中 Cloudflare 边缘缓存，**请求不进 Worker**，
+ * CPU 记 0，也不占用每天 10 万次的请求额度。
+ *
+ * 判定规则（只有同时满足才给 public）：
+ * 1. GET / HEAD；
+ * 2. 没有 `track_admin` cookie（主理人永远绕过缓存，因此不需要 purge 机制）；
+ * 3. `Accept` 里有 `text/html` —— RSC 取数用的是 `text/x-component`。
+ *    注意：Next 会在进入 middleware 之前就把 `rsc` / `next-router-*` 头和
+ *    `_rsc` 参数吃掉（实测 url 已被改写），所以只能靠 Accept 区分整页与 RSC。
+ *
+ * 其余情况一律 `private, no-store`。
+ */
+const ADMIN_COOKIE = "track_admin";
+
+/** 允许进边缘缓存的整页路径 */
+const CACHEABLE = [/^\/$/, /^\/tracks\/?$/, /^\/insights\/?$/, /^\/tracks\/[^/]+\/?$/];
+
+export function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  // 只有这四个页面的 HTML 值得缓存；/import、/api/* 一律不碰
+  if (!CACHEABLE.some((pattern) => pattern.test(pathname))) {
+    return NextResponse.next();
+  }
+
+  const isNavigation = request.method === "GET" || request.method === "HEAD";
+  const wantsHtml = (request.headers.get("accept") ?? "").includes("text/html");
+  const isAdmin = request.cookies.has(ADMIN_COOKIE);
+
+  const cacheable = isNavigation && wantsHtml && !isAdmin;
+
+  const response = NextResponse.next();
+  response.headers.set(
+    "Cache-Control",
+    cacheable
+      ? // 浏览器每次回源确认（max-age=0），边缘缓存 60s；
+        // stale-while-revalidate 让回源偶发失败时仍能给出旧页面
+        "public, max-age=0, s-maxage=60, stale-while-revalidate=600"
+      : "private, no-store"
+  );
+  return response;
+}
+
+export const config = {
+  matcher: ["/", "/tracks", "/tracks/:slug*", "/insights"],
+};
