@@ -1,10 +1,13 @@
 # 架构与数据模型
 
-> 最近更新：2026-12-03。改动涉及 `migrations/0004`~`0008`、导入链路与缓存策略。
+> 最近更新：2026-12-03。数据层重构完成（`migrations/0009`~`0010`）：几何全部改成
+> 预计算编码字符串，全量点搬进 R2，`route_json` / `overview_json` 已删除。
 
 ## 1. 一句话
 
-个人骑行 / 徒步数据站：GPX 导入 → D1 存活动与派生数据 → Cloudflare Workers 上用 Next.js 渲染出「总览 / 全部轨迹 / 训练分析 / 单条详情」四个页面，站点只读、单人写入。
+个人骑行 / 徒步数据站：GPX 导入 → D1 存活动与预计算派生数据（几何在 R2）→
+Cloudflare Workers 上用 Next.js 渲染出「总览 / 全部轨迹 / 训练分析 / 单条详情」四个页面，
+站点只读、单人写入。
 
 ## 2. 运行时
 
@@ -14,8 +17,8 @@
 | UI | React 19 + Tailwind 4 + shadcn/ui | 组件源码进仓库，样式走工具类 |
 | 托管 | Cloudflare Workers + OpenNext | `npm run cf:deploy:local`（本地）/ `cf:deploy`（CI） |
 | 静态资源 | Workers Static Assets | `public/_headers` 给带哈希的资源加一年 immutable |
-| 数据库 | Cloudflare D1 | `track-db` |
-| 对象存储 | Cloudflare R2 | `track-photos`（活动图片）、`track-opennext-cache`（增量缓存） |
+| 数据库 | Cloudflare D1 | `track-db`：活动、派生数据、照片索引、天气 |
+| 对象存储 | Cloudflare R2 | `track-photos`：活动图片、原始 GPX、全量轨迹点；`track-opennext-cache`：增量缓存 |
 | 评论 | giscus（GitHub Discussions） | 只有详情页挂载 |
 
 ## 3. 请求链路
@@ -23,10 +26,12 @@
 ```
 浏览器
  ├─ /_next/static/*  ──► Workers Static Assets（边缘缓存，immutable 一年）
- └─ 页面 / RSC 请求 ──► OpenNext Worker
-                          ├─ 读 D1（每页 1~2 条 SQL，只取该页需要的列）
-                          ├─ React 渲染 → RSC payload（流式）
-                          └─ 客户端路由缓存：60s 内前进/后退复用
+ ├─ 页面 / RSC 请求 ──► OpenNext Worker
+ │                        ├─ 读 D1（每页 1~2 条 SQL，只取该页需要的列）
+ │                        ├─ React 渲染 → RSC payload（流式）
+ │                        └─ 客户端路由缓存：60s 内前进/后退复用
+ └─ 详情页点集 ──► GET /api/tracks/[slug]/points ──► R2 流式转发
+                     （Client Component 一次 fetch，地图 / 剖面 / 对比共用）
 ```
 
 关键约束：**免费版 Workers 单请求只有 10ms CPU**。所有重计算都必须离开请求路径，
@@ -37,29 +42,38 @@
 | 层 | 位置 | 生效范围 | 失效方式 |
 | --- | --- | --- | --- |
 | 静态资源 | Cloudflare 边缘 + 浏览器 | `_next/static/*`、`fonts/*` | 文件名带内容哈希，天然失效 |
-| 增量缓存 | R2 `track-opennext-cache` | `listSummaries` 等轻量投影（`unstable_cache`） | `revalidateTag("activities")`，兜底 1h |
+| 增量缓存 | R2 `track-opennext-cache` | `listSummaries`、`listHeads`（`unstable_cache`） | `revalidateTag("activities")`，兜底 1h |
 | tag 缓存 | D1 `revalidations` 表 | 记录各 tag 的失效时间 | 由 `revalidateTag` 写入 |
 | 客户端路由 | 浏览器内存 | `staleTimes.dynamic = 60` | 60s 后重新取，或硬刷新 |
+| 点集对象 | Cloudflare 边缘 + 浏览器 | `/api/tracks/[slug]/points` | `immutable` 一年（key 随 slug 固定） |
 
-> `listRoutes`（2.6MB 的完整点集）与 `listCards`（几何）**刻意不走 R2 缓存**：
-> 缓存命中时仍要反序列化一次，会叠加成 20ms CPU，直接触发 Error 1102。
+`listCards`（列表投影）不包 `unstable_cache`：它的列全是编码字符串（outline / cells），
+读一次只有字符串拷贝 + base64 解码，缓存反而不划算。
 
 ## 5. 导入链路
 
 ```
 /import（主理人登录）
  ① 上传 GPX → 浏览器本地解析（lib/gpx/preview.ts）
-      解析点集、统计值、抽稀预览图；Worker 不承担 XML 解析
- ② 浏览器端（此时已有完整 points）
-      · describeRoute(points)  → 省市归属（868KB 城市边界数据随导入页加载）
-      · resampleTrack(points)  → 96 点签名，用于路线相似度
-      · 取原始经纬度           → overview_json（不抽稀）
+       全量点 + 统计值；Worker 不承担 XML 解析
+ ② 浏览器端由「同一份全量点」算出所有派生数据（lib/gpx/derive.ts）
+       describeRoute   → 省市归属（868KB 城市边界数据随导入页加载）
+       encodeSplits    → 1/5/10km 分段
+       hrZoneSeconds   → 心率区间秒数
+       encodePolyline(overviewPoints) → 地图轮廓 outline
+       gridCells+base64               → 100m 探索网格 cells
+       compactPreview  → 列表缩略图路径
+       resampleTrack   → 96 点签名
+       gzip(encodePoints) → 点集二进制
  ③ POST /api/activities/match-group
-      用签名与历史活动做双向覆盖度比对（≥90% 且 300m 内视为同一路线）
-      返回 { group, count, similarity }
+       只传 96 点签名，与历史活动的 route_sig_json 做双向覆盖度比对
+       （≥90% 且 300m 内视为同一路线），返回 { group, count, similarity }
  ④ 用户勾选「并入这一组」或「新建一组」
- ⑤ POST /api/activities/import
-      服务端只做落库：region / overview / 签名 / 心率区间 / group id + 原始 GPX 留档
+ ⑤ POST /api/activities/import（multipart）
+       payload = 元数据 + 统计 + 全部派生数据（服务端只校验形状与值域）
+       points  = gzip 后的全量点
+       source  = 原始 .gpx
+       服务端：先写 R2 点对象 → 再写 D1 一行 → 失败回滚点对象
 ```
 
 服务端在导入时不解析任何几何——这是刻意设计，见第 6 节。
@@ -72,7 +86,7 @@ R2：`gpx/<slug>/original.gpx`（本地 `next dev` 落到 `data/gpx/<slug>.gpx`�
 
 | 接口 | 用途 | 行为 |
 | --- | --- | --- |
-| `GET /api/tracks/[slug]/gpx` | 单条导出 | 原文件优先，**R2 body 直接流式转发**（不读 D1、不复制字节）；没有留档时用 `lib/gpx/build.ts` 按库内轨迹重建，响应头 `X-Gpx-Source: rebuilt` |
+| `GET /api/tracks/[slug]/gpx` | 单条导出 | 原文件优先，**R2 body 直接流式转发**（不读 D1、不复制字节）；没有留档时读 R2 全量点，用 `lib/gpx/build.ts` 重建（时间轴用点自带的 `sec`），响应头 `X-Gpx-Source: rebuilt` |
 | 无（浏览器完成） | 批量导出 | 前端 4 并发逐条调用上面的接口，再用 `lib/zip/store.ts` 在浏览器里打 store 模式 zip |
 
 导出接口先过 `guardAdmin()`：GPX 是原始坐标，只对主理人开放。批量导出**故意不设服务端接口**：
@@ -83,31 +97,36 @@ zip 的 CRC32 需要逐字节跑一遍（82 条约 25MB），在免费套餐 10m
 
 - `isAdmin()` 用 React `cache` 包住：布局与页面在同一请求里只验一次签名；
   验签 = 1 次原生 HMAC + 等长字符串比较，不再额外跑 crypto。
-- 页面请求路径上不允许出现：全表扫描、`route_json` 解析、`describeRoute` 反查、
+- 页面请求路径上不允许出现：全表扫描、大 JSON 解析、`describeRoute` 反查、
   大 JSON 序列化，或对全部活动做 O(n) 计算。
+- 列表页几何只以两种编码字符串出现：`outline`（polyline）与 `cells`（base64 Int32），
+  Worker 既不做 `JSON.parse`，也不逐点抽稀。
 - 批量导出 / 海报 / zip 等重活一律放在浏览器；服务端只做“读一行 + 转流”。
 
-
-## 6. 为什么派生数据要写进库
+## 6. 为什么派生数据要写进库（以及为什么几何不再放 D1）
 
 历史教训：`describeRoute` 每点为在 369 个城市多边形里反查，82 条轨迹合计
 **46–83ms CPU**；免费版配额是 10ms/请求。冷 isolate 的第一个请求必然 500
 （Error 1102），且请求被杀后缓存也写不进去，形成永久失败。
 
-所以列表页需要的派生数据全部在写入时算好，请求只做 `JSON.parse`：
+同一类问题出在几何上：`overview_json` 合计 1.31MB，列表页 `JSON.parse` 82 行要
+**11.3ms**，光这一项就超过预算。所以几何拆成两种「读时零计算」的编码：
 
-| 派生数据 | 计算时机 | 列 |
-| --- | --- | --- |
-| 省市归属 | 导入时（浏览器） | `region_json` |
-| 地图几何（原始坐标） | 导入时（浏览器） | `overview_json` |
-| 点数（判断有无轨迹） | 导入时 | `point_count` |
-| 起点坐标 | 导入时 | `start_lat` / `start_lon` |
-| 路线签名（96 点） | 导入时 | `route_sig_json` |
-| 同路线分组 | 导入时（服务端轻量比对） | `route_group` |
-| 心率区间秒数 | 导入时（服务端） | `hr_zones_json` |
+| 派生数据 | 计算时机 | 列 / 位置 | 体积 |
+| --- | --- | --- | --- |
+| 省市归属 | 导入时（浏览器） | `region_json` | ~120 B |
+| 地图轮廓（30m / ≤300 点） | 导入时（浏览器） | `outline`（polyline） | ~1 KB |
+| 100m 探索网格（去重） | 导入时（浏览器） | `cells`（base64 Int32） | ~2 KB |
+| 列表缩略图（≤160 点） | 导入时（浏览器） | `preview` | ~1.3 KB |
+| 1/5/10km 分段 | 导入时（浏览器） | `splits_json` | ~1 KB |
+| 心率区间秒数 | 导入时（浏览器） | `hr_zones_json` | 24 B |
+| 路线签名（96 点） | 导入时（浏览器） | `route_sig_json` | ~1.5 KB |
+| 点数 / 起点 / 包围盒 | 导入时 | `point_count` / `start_lat,lons` / `bounds_json` | ~100 B |
+| **全量点** | 导入时 | **R2** `points/<slug>/points.json.gz` | ~50 KB/条 |
 
-渲染时仍会对几何做一次抽稀（`overviewPoints`，30m 间距）再发给浏览器，
-但**只影响传输体积，不改库里的数据**。
+全量点之所以离开 D1：详情页只需要「当前这一条」，把它塞进 D1 的结果是每次列表查询
+都要绕着它走。R2 的「一个 key 一个对象」正好匹配这个访问模式，转发是流式的，
+Worker 不解析、不复制，CPU 几乎为零。
 
 ## 7. 数据库
 
@@ -140,25 +159,24 @@ zip 的 CRC32 需要逐字节跑一遍（82 条约 25MB），在免费套餐 10m
 | `gpx_creator` / `gpx_name` / `gpx_type` | TEXT | GPX 原始元数据 |
 | `created_at` / `updated_at` | TEXT | 时间戳 |
 
-**轨迹字段**
+**几何与派生字段（全部在写入时算好，读取零计算）**
 
 | 列 | 说明 |
 | --- | --- |
-| `route_json` | 完整点集，`[lat, lon, ele, hr, km, sec, power?, cadence?, temperature?]`，导入时抽稀到约 15m 一点。**只有详情页的 `getBySlug` 会读它** |
-| `bounds_json` | 轨迹包围盒，地图定视野用 |
-| `preview` | 1024×1024 归一化 SVG 路径，列表缩略图 |
-
-**派生字段（全部在写入时算好，读取零计算）**
-
-| 列 | 说明 |
-| --- | --- |
-| `region_json` | `RouteRegion`：省份、城市、`label`/`shortLabel` |
-| `overview_json` | 原始经纬度 `[[lat, lon], ...]`，**不抽稀、不取整**，列表页地图用 |
-| `point_count` | 点数，用来判断「无轨迹数据」 |
-| `start_lat` / `start_lon` | 起点，同路线匹配用 |
+| `bounds_json` | 轨迹包围盒，地图定视野用；室内活动为 `null` |
+| `preview` | 1024×1024 画布上的紧凑 SVG 路径（≤160 点、整数坐标），列表缩略图与海报共用 |
+| `outline` | 地图轮廓，Google Polyline（精度 1e5，30m 间距 / ≤300 点），客户端解码 |
+| `cells` | 100m 探索网格，`base64(Int32)` 的 `[latIdx, lonIdx, ...]`，活动内已去重 |
+| `splits_json` | `{ v:1, total, steps:{ "1":{a,d,s,g,h}, "5":…, "10":… } }`，详情页 `decodeSplits` 只做数组映射 |
+| `hr_zones_json` | Z1–Z5 各区间秒数 |
 | `route_sig_json` | 按里程等距重采样的 96 个点（约 1.5KB），相似度比对用 |
 | `route_group` | 同路线分组 id（`rg1`、`gxxxxxxxx`…），详情页按它查同组活动 |
-| `hr_zones_json` | 各心率区间的秒数数组，`/insights` 聚合用 |
+| `point_count` | 全量点数，用来判断「无轨迹数据」 |
+| `start_lat` / `start_lon` | 起点，同路线匹配用 |
+| `points_key` | R2 全量点对象 key；室内活动为 `null` |
+| `region_json` | `RouteRegion`：省份、城市、`label`/`shortLabel` |
+
+已删除：`route_json`（全量点搬 R2）、`overview_json`（由 `outline` + `cells` 取代）。
 
 索引：`slug`（唯一）、`started_at DESC`、`(sport, started_at DESC)`、`route_group`。
 
@@ -179,6 +197,14 @@ zip 的 CRC32 需要逐字节跑一遍（82 条约 25MB），在免费套餐 10m
 OpenNext 的 tag 缓存落库表：`tag`（主键）/ `revalidatedAt` / `stale` / `expire`。
 由 `revalidateTag("activities", "max")` 写入，不要手工维护。
 
+### 7.5 R2 对象布局
+
+| key | 内容 | 说明 |
+| --- | --- | --- |
+| `points/<slug>/points.json.gz` | `{ v:1, n, points:[[lat,lon,ele,hr,km,sec,power?,cadence?,temp?]] }`（gzip） | 详情页取数、GPX 重建；读侧用 `DecompressionStream` 流式解开 |
+| `gpx/<slug>/original.gpx` | 导入时的原始文件（逐字节） | 导出优先返回它，`X-Gpx-Source: original` |
+| `activities/<slug>/<uuid>.<ext>` | 活动照片 | 走 `/api/photos/[id]` 代理 |
+
 ## 8. 同路线归组规则
 
 ```
@@ -191,7 +217,8 @@ OpenNext 的 tag 缓存落库表：`tag`（主键）/ `revalidatedAt` / `stale` 
 按下标比会判成两条。取双向最小，避免「短轨迹完全落在长轨迹上」也算同一条。
 
 参数在 [`lib/geo/similarity.ts`](../lib/geo/similarity.ts)：
-`toleranceKm = 0.3`、`SAME_ROUTE_THRESHOLD = 0.9`。
+`toleranceKm = 0.3`、`SAME_ROUTE_THRESHOLD = 0.9`。导入页只上传 96 点签名，
+不再把上万点传给服务端。
 
 当前数据：82 条活动聚成 56 组，最大 7 条。
 
@@ -201,32 +228,38 @@ OpenNext 的 tag 缓存落库表：`tag`（主键）/ `revalidatedAt` / `stale` 
 签发 HttpOnly 签名 cookie；写接口在服务端二次校验。没有用户表。
 详见 [`admin-import.md`](./admin-import.md)。
 
+例外：`GET /api/tracks/[slug]/points` 不鉴权 —— 地图是访客可见的核心内容，
+点集本身不含任何私密信息。
+
 ## 10. 常用命令
 
 ```bash
 # 数据库迁移（本地 / 线上）
-npx wrangler d1 migrations apply track-db --local
-npx wrangler d1 migrations apply track-db --remote
+node node_modules/wrangler/bin/wrangler.js d1 migrations apply track-db --local
+node node_modules/wrangler/bin/wrangler.js d1 migrations apply track-db --remote
+
+# 重建数据集（只读 .strava-raw / data/gpx，绝不修改源数据）
+node scripts/rebuild-dataset.mjs        # → data/points/*.json.gz + data/seed.json
+node scripts/seed-d1.mjs                # → data/seed.sql
+node scripts/upload-points.mjs --local  # 点对象进本地 miniflare R2
+node node_modules/wrangler/bin/wrangler.js d1 execute track-db --local --file=data/seed.sql
 
 # 部署（本地构建 + 直传，绕过 populate-cache）
 npm run cf:deploy:local
 # CI（push 到 main）：npm run cf:deploy
 
-# 存量数据回填（派生列）
-npx wrangler secret put BACKFILL_TOKEN
-node scripts/backfill-region.mjs          # 分批补齐 region/几何/签名/心率区间
-npx wrangler secret delete BACKFILL_TOKEN
-
 # 按当前阈值重新归组（本地聚类，输出 SQL 后应用）
 node scripts/regroup-routes.mjs
-npx wrangler d1 execute track-db --remote --file data/regroup.sql
+node node_modules/wrangler/bin/wrangler.js d1 execute track-db --remote --file data/regroup.sql
 ```
 
 ## 11. 已知取舍 / 后续
 
-- `/insights` 的探索度是用 `overview_json`（原始点）算的，与逐点计算几乎一致，
-  但严格说仍是近似。
-- `/tracks` 每次要解析约 1.2MB 的 `overview_json`（原样坐标的代价）。若 CPU 吃紧，
-  可把坐标改成 base64 的 float64 二进制：体积相近，解码比 `JSON.parse` 快一个数量级。
+- 详情页多了一次点集请求（R2，immutable 缓存）。首屏因此会先出指标、后出地图与剖面，
+  用骨架屏衔接；点对象缺失时页面降级为「只有指标」，不报错。
+- 统计口径 = Strava 元数据（里程、移动时间、爬升…），几何与分段/区间来自同一份全量点。
+  因此心率区间分布与旧数据相比会有 1–5 个百分点的差异，属预期。
+- 探索网格由全量点算出，比抽稀点时代更完整（82 条活动：4006 → 4656 格），
+  历史数字会一次性上跳。
 - 页面全是动态渲染，没有整页 ISR；TTFB 约 250–450ms。要再快只有把筛选移到客户端
   或引入 PPR。

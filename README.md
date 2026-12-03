@@ -2,7 +2,8 @@
 
 把骑行 / 徒步的 GPX 轨迹攒成一张可对比的训练数据面板：里程、爬升、速度、心率、心率区间、探索网格、当日天气。
 
-线上形态：**Next.js 16 (App Router) + React 19**，部署到 **Cloudflare Workers**（OpenNext），数据在 **D1**，照片在 **R2**。
+线上形态：**Next.js 16 (App Router) + React 19**，部署到 **Cloudflare Workers**（OpenNext），
+元数据与派生几何在 **D1**，全量轨迹点 / 原始 GPX / 照片在 **R2**。
 
 ## 本地开发
 
@@ -25,12 +26,18 @@ ADMIN_TOKEN=dev-token SESSION_SECRET=随便一串32位 npm run dev
 ## 数据脚本
 
 ```bash
-npm run seed           # 从 prototype 数据归一化出 data/seed.json
 npm run weather        # Open-Meteo 回填天气（写回 seed.json）
 npm run weather -- --sql data/weather.sql   # 顺便导出 D1 SQL
-npm run db:sql         # seed.json → data/seed.sql（幂等 INSERT OR REPLACE）
-wrangler d1 execute track-db --local --file=data/seed.sql
+
+# 重建数据集：读 .strava-raw/streams（只读）→ 全量点 + 派生字段
+node scripts/rebuild-dataset.mjs            # data/points/*.json.gz + data/seed.json
+node scripts/seed-d1.mjs                    # data/seed.sql（幂等 INSERT OR REPLACE）
+node scripts/upload-points.mjs --local      # 点对象进本地 miniflare R2
+node node_modules/wrangler/bin/wrangler.js d1 execute track-db --local --file=data/seed.sql
 ```
+
+> 红线：`.strava-raw/`、`data/gpx/`、`data/photos/` 是源数据，只读不改；
+> 重建脚本只 `data/points/` 与 `data/seed.json`（前者已 gitignore，后者入库）。
 
 ## 路由
 
@@ -44,8 +51,9 @@ wrangler d1 execute track-db --local --file=data/seed.sql
 | `/api/auth/login` | 口令换签名 cookie |
 | `/api/auth/logout` | 清除口令（顶栏主理人菜单） |
 | `/api/activities/preview` | 解析 GPX 返回预览（保留给脚本；导入页已在浏览器本地解析） |
-| `/api/activities/import` | 确认导入写 D1 / R2，原始 GPX 留档（需要主理人身份） |
-| `/api/tracks/[slug]/gpx` | 原样导出该条 GPX（主理人，原文件走 R2 流式转发） |
+| `/api/activities/import` | 确认导入：写 R2 点对象 + D1 一行 + 原始 GPX 留档（需要主理人身份） |
+| `/api/tracks/[slug]/points` | 全量轨迹点（R2 流式转发，`immutable` 一年；访客也可读） |
+| `/api/tracks/[slug]/gpx` | 原样导出该条 GPX（主理人，原文件走 R2 流式转发，缺失时按全量点重建） |
 | `/api/tracks/[slug]/photos` | 主理人给已有活动补图（R2 / 本地） |
 | `/api/photos/[id]` | 公开读取活动图片；主理人可 DELETE 删除 |
 
@@ -69,15 +77,17 @@ components/
 lib/
   db/                数据访问：D1 / 本地 seed / 行映射
   data/              纯计算：统计、指标、洞察
-  gpx/               GPX 解析、抽稀、爬升、原文件留档（R2）与重建
+  gpx/               GPX 解析、分段、全量点（R2）、派生几何、原文件留档与重建
+  geo/               省市反查、100m 探索网格、相似度
+  map/               polyline 编解码、缩略图、抽稀、GCJ-02 纠偏、视野聚类
   zip/               store 模式 zip 打包（批量导出，零依赖）
   poster/            海报 Canvas 合成（深色 / 透明两套方案）
   weather/           WMO 天气码映射
-  map/               GCJ-02 纠偏、视野聚类
   auth/              主理人 session
 migrations/          D1 schema
-scripts/             seed / 天气 / D1 SQL / shadcn 同步
-data/seed.json       种子数据（入库）
+scripts/             重建数据集 / 上传点对象 / D1 SQL / 天气 / shadcn 同步
+data/seed.json       种子数据（入库；本地开发与 D1 种子共用）
+data/points/         全量点对象（gitignore，由 rebuild-dataset 生成）
 docs/                架构、路线图、海报备忘等
 ```
 
@@ -99,6 +109,10 @@ docs/                架构、路线图、海报备忘等
 - 数据库：schema 用 `npx wrangler d1 migrations apply track-db --remote`；
   种子数据用 `node scripts/seed-d1.mjs` 生成 `data/seed.sql`，再
   `npx wrangler d1 execute track-db --remote --file=data/seed.sql`（**不要**在 SQL 里加 `BEGIN/COMMIT`，远端 D1 会拒绝）。
+- 全量点对象：`node scripts/upload-points.mjs --remote`（68 个 gzip 对象，
+  前缀 `points/<slug>/`，与 `data/seed.sql` 里的 `points_key` 对应）。
+- 一次完整的线上重建顺序：迁移 `0009` → 迁移 `0010` → 上传点对象 → 导入 seed.sql → 部署 Worker。
+  `0010` 会删掉 `route_json` / `overview_json`，所以必须在新代码部署前后紧跟着执行。
 - 线上 secrets：`ADMIN_TOKEN`（`/import` 登录口令）、`SESSION_SECRET`（签名 cookie），用 `npx wrangler secret put <NAME>` 写入。
 - `NEXT_PUBLIC_GISCUS_*` 在构建期内联，CI 里已在 workflow 的 `env` 中给出。
 - 地图：`NEXT_PUBLIC_AMAP_KEY` / `NEXT_PUBLIC_AMAP_SECURITY_CODE`（Web端 JS API，构建期内联）。
