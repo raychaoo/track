@@ -1,4 +1,5 @@
 import { guardAdmin } from "@/lib/auth/guard";
+import { describeRoute } from "@/lib/geo/regions";
 import { boundsOf, decimateWithin, parseGpx, previewPath, summarize } from "@/lib/gpx/parse";
 import type { GpxPreview } from "@/lib/import/types";
 import type { Sport } from "@/lib/types";
@@ -64,6 +65,7 @@ export async function POST(request: Request) {
     creator: parsed.creator,
     gpxType: parsed.gpxType,
     metadataTime: parsed.metadataTime,
+    location: describeRoute(points)?.label ?? null,
     points,
     bounds: boundsOf(points),
     preview: previewPath(points),

@@ -1,6 +1,7 @@
 import { guardAdmin } from "@/lib/auth/guard";
 import { getD1 } from "@/lib/db/raw";
 import type { D1Database } from "@/lib/db/d1";
+import { resolveLocation } from "@/lib/geo/regions";
 import {
   boundsOf,
   decimateWithin,
@@ -185,10 +186,10 @@ async function confirmImport(
   const endTime = endTimeFromPoints(startedAt, points);
   const stats = summarize(points, startedAt, endTime);
 
-  const location =
-    typeof payload.location === "string" && payload.location.trim()
-      ? payload.location.trim().slice(0, 120)
-      : null;
+  const location = resolveLocation(
+    typeof payload.location === "string" ? payload.location : null,
+    points
+  )?.slice(0, 120) ?? null;
   const notes =
     typeof payload.notes === "string" && payload.notes.trim()
       ? payload.notes.trim().slice(0, 2000)
@@ -305,7 +306,7 @@ async function legacyBatch(db: D1Database | null, form: FormData): Promise<Respo
           title: parsed.name || file.name.replace(/\.gpx$/i, ""),
           sport,
           startedAt,
-          location: null,
+          location: resolveLocation(null, points)?.slice(0, 120) ?? null,
           notes: null,
           points,
           stats,
@@ -327,7 +328,7 @@ async function legacyBatch(db: D1Database | null, form: FormData): Promise<Respo
             title: parsed.name || file.name.replace(/\.gpx$/i, ""),
             sport,
             startedAt,
-            location: null,
+            location: resolveLocation(null, points)?.slice(0, 120) ?? null,
             notes: null,
             points,
             stats,

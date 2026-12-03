@@ -46,7 +46,6 @@ const STEPS = [
 
 const MAX_GPX_BYTES = 25 * 1024 * 1024;
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
-const DEFAULT_LOCATION = "StravaGPX导入轨迹";
 const SAMPLE_FILE = { url: "/sample.gpx", name: "松山湖.gpx" };
 
 interface FormState {
@@ -152,7 +151,7 @@ export function ImportPanel() {
       setForm({
         title: json.title || nextFile.name.replace(/\.gpx$/i, ""),
         sport: json.suggestedSport ?? "cycling",
-        location: DEFAULT_LOCATION,
+        location: json.location ?? "",
         date: json.startedAt.slice(0, 10),
         notes: `手动导入：${json.fileName}，原始 ${json.rawPointCount} 个 GPS 轨迹点。`,
       });

@@ -14,6 +14,8 @@ export interface GpxPreview {
   creator: string | null;
   gpxType: string | null;
   metadataTime: string | null;
+  /** 由轨迹点反查的省份 / 途经城市，用于预填“活动地点” */
+  location: string | null;
   points: TrackPoint[];
   bounds: RouteBounds;
   preview: string;

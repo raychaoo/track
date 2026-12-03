@@ -15,6 +15,8 @@ export interface TrackListItem {
   sport: Sport;
   title: string;
   location: string | null;
+  /** 省份 + 途经城市的短标签，用于列表行和地图卡片 */
+  region: string | null;
   startedAt: string;
   distanceKm: number;
   elevationGainM: number | null;
@@ -82,6 +84,7 @@ export function TrackExplorer({
   maxAlt,
 }: Props) {
   const [selection, setSelection] = useState<{ slug: string; nonce: number } | null>(null);
+  const [focus, setFocus] = useState<{ slug: string; nonce: number } | null>(null);
   const [mapStyle, setMapStyle] = useState<"standard" | "glow">("standard");
   const selectedSlug = selection?.slug ?? null;
   const selected = useMemo(
@@ -111,12 +114,24 @@ export function TrackExplorer({
 
   const selectTrack = (slug: string) => {
     setSelection((prev) => ({ slug, nonce: (prev?.nonce ?? 0) + 1 }));
-    // 窄屏是上下堆叠：选中后把地图滚进视野，否则用户看不到聚焦结果
+    // 已经在看某条轨迹的放大视图时，切到另一条先回到总览，避免高亮的新轨迹在视野外
+    setFocus((prev) => (prev && prev.slug !== slug ? null : prev));
+    // 窄屏是上下堆叠：选中后把地图滚进视野，否则用户看不到高亮结果
     if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
       requestAnimationFrame(() => {
         mapStageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     }
+  };
+
+  const focusSelected = () => {
+    if (!selectedSlug) return;
+    setFocus((prev) => ({ slug: selectedSlug, nonce: (prev?.nonce ?? 0) + 1 }));
+  };
+
+  const clearSelection = () => {
+    setSelection(null);
+    setFocus(null);
   };
 
   // 点了地图上的线之后，把侧栏对应条目滚进视野
@@ -203,8 +218,8 @@ export function TrackExplorer({
             ))}
           </div>
 
-          <p className="mt-2.5 text-[10px] text-muted-foreground">
-            点击轨迹选中，右侧地图聚焦这条路线。
+          <p className="mt-2.5 text-[10px] leading-relaxed text-muted-foreground">
+            点击轨迹选中并高亮，其它路线保留为浅色；需要放大时点「在图上聚焦」。
           </p>
         </div>
 
@@ -241,12 +256,15 @@ export function TrackExplorer({
                     <RoutePreview path={item.preview} sport={item.sport} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 text-[10px]">
-                      <i className={cn("size-1.5 rounded-full", DOT[item.sport])} aria-hidden="true" />
-                      <span className={cn("font-semibold", TONE[item.sport])}>
+                    <span className="flex min-w-0 items-center gap-1.5 text-[10px]">
+                      <i className={cn("size-1.5 flex-none rounded-full", DOT[item.sport])} aria-hidden="true" />
+                      <span className={cn("flex-none font-semibold", TONE[item.sport])}>
                         {SPORT_LABEL[item.sport]}
                       </span>
-                      <span className="text-muted-foreground">{shortDate(item.startedAt)}</span>
+                      <span className="flex-none text-muted-foreground">{shortDate(item.startedAt)}</span>
+                      <span className="truncate text-muted-foreground/85">
+                        · {item.region ?? item.location ?? "未标注地点"}
+                      </span>
                     </span>
                     <span
                       className={cn(
@@ -276,8 +294,8 @@ export function TrackExplorer({
         <TrackMap
           routes={routes}
           activeSlug={selectedSlug}
-          focusSlug={selectedSlug}
-          focusNonce={selection?.nonce ?? 0}
+          focusSlug={focus?.slug ?? null}
+          focusNonce={focus?.nonce ?? 0}
           mapStyle={mapStyle}
           onSelect={selectTrack}
         />
@@ -302,7 +320,7 @@ export function TrackExplorer({
         {selected ? (
           <button
             type="button"
-            onClick={() => setSelection(null)}
+            onClick={clearSelection}
             className="absolute top-3 left-3 z-10 flex items-center gap-1.5 rounded-full border border-border/70 bg-card/85 px-3 py-1.5 text-[10.5px] font-semibold text-muted-foreground backdrop-blur transition-colors hover:text-foreground"
           >
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-3">
@@ -322,10 +340,12 @@ export function TrackExplorer({
           ROUTES {items.length}
         </div>
 
-        {selected ? <RouteCard item={selected} className="max-lg:hidden" /> : null}
+        {selected ? (
+          <RouteCard item={selected} onFocus={focusSelected} className="max-lg:hidden" />
+        ) : null}
       </div>
 
-      {selected ? <MobileRouteBar item={selected} /> : null}
+      {selected ? <MobileRouteBar item={selected} onFocus={focusSelected} /> : null}
     </div>
   );
 }
@@ -363,7 +383,15 @@ function FilterChip({
   );
 }
 
-function RouteCard({ item, className }: { item: TrackListItem; className?: string }) {
+function RouteCard({
+  item,
+  onFocus,
+  className,
+}: {
+  item: TrackListItem;
+  onFocus: () => void;
+  className?: string;
+}) {
   return (
     <div
       className={cn(
@@ -388,7 +416,9 @@ function RouteCard({ item, className }: { item: TrackListItem; className?: strin
       <h3 className="mt-1.5 truncate text-[15.5px] font-semibold tracking-[-0.015em]">
         {item.title}
       </h3>
-      <p className="truncate text-[11px] text-muted-foreground">{item.location ?? "未标注地点"}</p>
+      <p className="truncate text-[11px] text-muted-foreground">
+        {item.location ?? item.region ?? "未标注地点"}
+      </p>
 
       <div className="mt-2.5 grid grid-cols-3 gap-1.5">
         {[
@@ -409,34 +439,51 @@ function RouteCard({ item, className }: { item: TrackListItem; className?: strin
         ))}
       </div>
 
-      <Button asChild size="sm" className="mt-2.5 w-full rounded-full">
-        <Link href={`/tracks/${item.slug}`}>查看轨迹详情 →</Link>
-      </Button>
+      <div className="mt-2.5 flex gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onFocus}
+          className="flex-1 rounded-full"
+        >
+          在图上聚焦
+        </Button>
+        <Button asChild size="sm" className="flex-[1.35] rounded-full">
+          <Link href={`/tracks/${item.slug}`}>查看轨迹详情 →</Link>
+        </Button>
+      </div>
     </div>
   );
 }
 
 /** 窄屏不再用浮层压地图，改成地图下方的一条已选信息 */
-function MobileRouteBar({ item }: { item: TrackListItem }) {
+function MobileRouteBar({ item, onFocus }: { item: TrackListItem; onFocus: () => void }) {
   return (
     <div className="flex items-center gap-3 rounded-[22px] border border-border/80 bg-card p-3 shadow-[var(--shadow-card)] lg:hidden">
       <span className="grid size-10 flex-none place-items-center rounded-xl bg-secondary/70 p-1.5">
         <RoutePreview path={item.preview} sport={item.sport} />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-          <span className={cn("font-semibold", TONE[item.sport])}>{SPORT_LABEL[item.sport]}</span>
-          <span>{shortDate(item.startedAt)}</span>
+        <div className="flex min-w-0 items-center gap-1.5 text-[10px] text-muted-foreground">
+          <span className={cn("flex-none font-semibold", TONE[item.sport])}>{SPORT_LABEL[item.sport]}</span>
+          <span className="flex-none">{shortDate(item.startedAt)}</span>
+          <span className="truncate">· {item.region ?? item.location ?? "未标注地点"}</span>
         </div>
         <div className="truncate text-[13px] font-semibold">{item.title}</div>
-        <div className="mt-0.5 text-[10px] tabular-nums text-muted-foreground">
+        <div className="mt-0.5 truncate text-[10px] tabular-nums text-muted-foreground">
           {formatNumber(item.distanceKm, 1)} km · ↑ {formatNumber(item.elevationGainM ?? 0, 0)} m
           · {formatNumber(item.maxSpeedKmh ?? 0, 1)} km/h · {item.maxHr ?? "—"} bpm
         </div>
       </div>
-      <Button asChild size="sm" className="flex-none rounded-full">
-        <Link href={`/tracks/${item.slug}`}>详情</Link>
-      </Button>
+      <div className="flex flex-none flex-col gap-1.5">
+        <Button type="button" variant="outline" size="sm" onClick={onFocus} className="rounded-full">
+          聚焦
+        </Button>
+        <Button asChild size="sm" className="rounded-full">
+          <Link href={`/tracks/${item.slug}`}>详情</Link>
+        </Button>
+      </div>
     </div>
   );
 }

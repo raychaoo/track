@@ -18,6 +18,7 @@ import { getStore } from "@/lib/db";
 import { hrZones } from "@/lib/data/insights";
 import { compareAtKm, findSameRoute } from "@/lib/data/sameRoute";
 import { computeSplits, formatSplitTime } from "@/lib/data/splits";
+import { describeRoute, isPlaceholderLocation } from "@/lib/geo/regions";
 import {
   formatClock,
   formatDate,
@@ -39,9 +40,13 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const store = await getStore();
   const activity = await store.getBySlug(slug);
   if (!activity) return { title: "轨迹未找到" };
+  const region = describeRoute(activity.route.points);
+  const location = isPlaceholderLocation(activity.location)
+    ? region?.label
+    : activity.location!.trim();
   return {
     title: activity.title,
-    description: `${formatDate(activity.startedAt)} · ${formatNumber(activity.distanceKm, 1)} km · 爬升 ${formatNumber(activity.elevationGainM ?? 0, 0)} m`,
+    description: `${formatDate(activity.startedAt)}${location ? ` · ${location}` : ""} · ${formatNumber(activity.distanceKm, 1)} km · 爬升 ${formatNumber(activity.elevationGainM ?? 0, 0)} m`,
   };
 }
 
@@ -74,6 +79,12 @@ export default async function TrackPage({
     isAdmin(),
   ]);
   if (!activity) notFound();
+
+  // 旧数据 location 为空：用轨迹点离线反查省份 / 途经城市，详情页不再显示“未标注地点”
+  const region = describeRoute(activity.route.points);
+  const displayLocation = isPlaceholderLocation(activity.location)
+    ? (region?.label ?? null)
+    : activity.location!.trim();
 
   const current = {
     slug: activity.slug,
@@ -184,7 +195,7 @@ export default async function TrackPage({
           <h1 className="mb-1.5 text-[34px] leading-[1.12] font-semibold tracking-[-0.035em] max-sm:text-[25px]">
             {activity.title}
           </h1>
-          <p className="text-[12.5px] text-muted-foreground">{activity.location ?? "未标注地点"}</p>
+          <p className="text-[12.5px] text-muted-foreground">{displayLocation ?? "未标注地点"}</p>
           <p className="mt-0.5 text-[10.5px] tabular-nums text-muted-foreground/85">
             {formatDateTime(activity.startedAt)}
             {activity.endedAt ? ` → ${formatTime(activity.endedAt)}` : ""}
@@ -200,7 +211,7 @@ export default async function TrackPage({
             <EditActivityButton
               slug={activity.slug}
               title={activity.title}
-              location={activity.location}
+              location={displayLocation}
               notes={activity.notes}
             />
           ) : null}
@@ -211,7 +222,7 @@ export default async function TrackPage({
               title: activity.title,
               sportLabel: SPORT_LABEL[activity.sport],
               date: activity.startedAt.slice(0, 10),
-              location: activity.location,
+              location: displayLocation,
               distanceKm: activity.distanceKm,
               durationLabel: formatDuration(activity.durationSec),
               elevationM: activity.elevationGainM ?? 0,
