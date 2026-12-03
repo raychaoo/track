@@ -1,15 +1,9 @@
 import type { GpxPreview } from "@/lib/import/types";
 import type { Sport, TrackPoint } from "@/lib/types";
+import { deriveGeometry } from "./derive";
+import { MAX_POINTS } from "./points-format";
+import { parseGpx, boundsOf, summarize } from "./parse";
 import { describeRoute } from "@/lib/geo/regions";
-import { resampleTrack } from "@/lib/geo/similarity";
-import { encodeSplits } from "@/lib/data/splits";
-import { hrZoneSeconds } from "@/lib/data/insights";
-import { gridCells, encodeCells } from "@/lib/geo/cells";
-import { encodePolyline } from "@/lib/map/polyline";
-import { compactPreview } from "@/lib/map/preview";
-import { overviewPoints } from "@/lib/map/simplify";
-import { MAX_POINTS } from "./points";
-import { boundsOf, parseGpx, previewPath, summarize } from "./parse";
 
 /**
  * 解析 GPX → 预览数据。
@@ -17,7 +11,8 @@ import { boundsOf, parseGpx, previewPath, summarize } from "./parse";
  * 纯函数，浏览器和服务端共用：
  * - 导入页**在浏览器里直接解析**，Worker 不再为一次导入跑几十毫秒的 XML 解析
  *   （免费套餐 10ms CPU/请求，这是唯一可能超限的一次性操作）；
- * - 统计、分段、区间、轮廓、网格全部由这一份全量点算出，服务端只校验与落库；
+ * - 统计、分段、区间、轮廓、网格全部由这一份全量点算出（见 derive.ts），
+ *   服务端只校验与落库；
  * - `/api/activities/preview` 仍保留给脚本 / 外部工具用，内部调同一份实现。
  */
 
@@ -68,6 +63,7 @@ export function buildGpxPreview(xml: string, fileName: string): GpxPreviewResult
       : `${todayInShanghai()}T08:00:00+08:00`;
 
   const stats = summarize(points, parsed.startTime, parsed.endTime);
+  const geometry = deriveGeometry(points, stats.durationSec);
 
   return {
     ok: true,
@@ -81,16 +77,9 @@ export function buildGpxPreview(xml: string, fileName: string): GpxPreviewResult
       metadataTime: parsed.metadataTime,
       location: describeRoute(points)?.label ?? null,
       points,
-      routeSig: resampleTrack(points),
-      bounds: boundsOf(points),
-      // 列表页要的三份紧凑几何：缩略图路径 / 地图轮廓 / 探索网格
-      preview: compactPreview(previewPath(points), 160),
-      outline: encodePolyline(overviewPoints(points, 0.03, 300)),
-      cells: encodeCells(gridCells(points)),
-      // 分段与区间在导入侧一次算好，详情页只解码
-      splits: encodeSplits(points),
-      hrZones: hrZoneSeconds(points, stats.durationSec),
-      pointCount: points.length,
+      ...geometry,
+      // 预览一定有 ≥2 个点，这里只是把 deriveGeometry 的可空类型收窄
+      bounds: geometry.bounds ?? boundsOf(points),
       rawPointCount: parsed.points.length,
       stats,
     },

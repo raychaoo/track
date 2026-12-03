@@ -35,6 +35,8 @@ function done(response: Response): Response {
 }
 
 interface InsertInput {
+  /** 与 R2 点对象、原始 GPX 共用同一个 slug（调用方生成，这里不再另起） */
+  slug: string;
   title: string;
   sport: Sport;
   startedAt: string;
@@ -249,8 +251,7 @@ function newRouteGroupId(): string {
 }
 
 async function insertActivity(db: D1Database, input: InsertInput): Promise<string> {
-  const date = input.startedAt.slice(0, 10);
-  const slug = `${date}-${shortId()}`;
+  const slug = input.slug;
   const id = `imp-${slug}`;
 
   await db
@@ -412,6 +413,7 @@ async function confirmImport(
   try {
     if (db) {
       await insertActivity(db, {
+        slug,
         title,
         sport,
         startedAt,
@@ -531,6 +533,7 @@ async function legacyBatch(db: D1Database | null, form: FormData): Promise<Respo
 
       if (db) {
         await insertActivity(db, {
+          slug,
           title: preview.title || file.name.replace(/\.gpx$/i, ""),
           sport,
           startedAt,
