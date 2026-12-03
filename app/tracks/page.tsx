@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { TrackExplorer, type TrackListItem } from "@/components/tracks/TrackExplorer";
-import { listRoutesCached, listSummariesCached } from "@/lib/db";
-import { isPlaceholderLocation, type RouteRegion } from "@/lib/geo/regions";
+import { listCardsCached, listSummariesCached } from "@/lib/db";
 import { overviewPoints } from "@/lib/map/simplify";
+import { isPlaceholderLocation, type RouteRegion } from "@/lib/geo/regions";
 import { compactPreview } from "@/lib/map/preview";
 import type { Sport } from "@/lib/types";
 
@@ -32,15 +32,15 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
       ? sportParam
       : "all";
 
-  const [all, routes] = await Promise.all([listSummariesCached(), listRoutesCached()]);
+  const [all, cards] = await Promise.all([listSummariesCached(), listCardsCached()]);
 
   // 旧数据没有地点字段：省份 / 城市在导入时就已经算好写进 region_json，
   // 这里只读一列，不再对每条轨迹在 369 个城市多边形里反查（那是 40–80ms CPU）。
-  const routeBySlug = new Map(routes.map((route) => [route.slug, route]));
+  const cardBySlug = new Map(cards.map((card) => [card.slug, card]));
 
   const withRegion = all.map((activity) => {
     const region = activity.region ?? null;
-    const noPoints = (routeBySlug.get(activity.slug)?.points.length ?? 0) < 2;
+    const noPoints = (cardBySlug.get(activity.slug)?.pointCount ?? 0) < 2;
     const location = isPlaceholderLocation(activity.location)
       ? (region?.label ?? (noPoints ? "无轨迹数据" : null))
       : activity.location!.trim();
@@ -74,9 +74,9 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
 
   const slugs = new Set(list.map(({ activity }) => activity.slug));
   // 和首页一样只送轮廓：完整点集会让这一页的 HTML 到 5MB 以上。
-  const mapRoutes = routes
-    .filter((r) => slugs.has(r.slug))
-    .map((r) => ({ slug: r.slug, sport: r.sport, points: overviewPoints(r.points) }));
+  const mapRoutes = cards
+    .filter((card) => slugs.has(card.slug))
+    .map((card) => ({ slug: card.slug, sport: card.sport, points: overviewPoints(card.points) }));
 
   const items: TrackListItem[] = list.map(({ activity, region, location }) => ({
     slug: activity.slug,

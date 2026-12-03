@@ -68,3 +68,16 @@ export const listSummariesCached = cache(
  * 让页面不再读 route_json；那一步需要一次数据回填，待后续处理。
  */
 export const listRoutesCached = cache(async () => (await getStore()).listRoutes());
+/**
+ * 列表投影（抽稀几何 + 派生字段）。相比 route_json 只有约 1/6 的体积，
+ * 解析开销可以忽略，缓存它不会重演 CPU 超限的问题。
+ */
+export const listCardsCached = cache(async () => (await getStore()).listCards());
+
+/** 同路线匹配只需要起点与统计值 */
+export const listHeadsCached = cache(
+  unstable_cache(async () => (await getStore()).listHeads(), ["activities-heads"], {
+    tags: [ACTIVITIES_TAG],
+    revalidate: REVALIDATE_SECONDS,
+  })
+);

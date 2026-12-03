@@ -14,9 +14,9 @@ import { WeatherLine } from "@/components/tracks/WeatherLine";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { isAdmin } from "@/lib/auth/guard";
-import { getStore, listRoutesCached, listSummariesCached } from "@/lib/db";
+import { getStore, listSummariesCached } from "@/lib/db";
 import { hrZones } from "@/lib/data/insights";
-import { compareAtKm, findSameRoute } from "@/lib/data/sameRoute";
+import { compareAtKm, type SameRouteMatch } from "@/lib/data/sameRoute";
 import { computeSplits, formatSplitTime } from "@/lib/data/splits";
 import { describeRoute, isPlaceholderLocation } from "@/lib/geo/regions";
 import {
@@ -72,10 +72,9 @@ export default async function TrackPage({
   const ghostSlug = first(sp.ghost) ?? null;
 
   const store = await getStore();
-  const [activity, all, routes, admin] = await Promise.all([
+  const [activity, all, admin] = await Promise.all([
     store.getBySlug(slug),
     listSummariesCached(),
-    listRoutesCached(),
     isAdmin(),
   ]);
   if (!activity) notFound();
@@ -86,17 +85,32 @@ export default async function TrackPage({
     ? (region?.label ?? null)
     : activity.location!.trim();
 
-  const current = {
-    slug: activity.slug,
-    title: activity.title,
-    sport: activity.sport,
-    startedAt: activity.startedAt,
-    distanceKm: activity.distanceKm,
-    points: activity.route.points,
-  };
+  // 同路线不再是「把 82 条轨迹全读出来算起点距离」，而是导入时归好的组 id 直接查
+  const groupHeads = activity.routeGroup ? await store.listGroup(activity.routeGroup) : [];
+  const matches: SameRouteMatch[] = groupHeads
+    .filter((head) => head.slug !== activity.slug)
+    .map((head) => ({
+      slug: head.slug,
+      title: head.title,
+      date: head.startedAt.slice(0, 10),
+      distanceKm: head.distanceKm,
+      durationSec: head.durationSec,
+      avgSpeed:
+        head.durationSec > 0 ? (head.distanceKm / head.durationSec) * 3600 : 0,
+      avgHr: head.avgHr,
+    }));
 
-  const matches = findSameRoute(routes, current);
-  const ghost = ghostSlug ? routes.find((r) => r.slug === ghostSlug) ?? null : null;
+  const ghostActivity = ghostSlug ? await store.getBySlug(ghostSlug) : null;
+  const ghost = ghostActivity
+    ? {
+        slug: ghostActivity.slug,
+        title: ghostActivity.title,
+        sport: ghostActivity.sport,
+        startedAt: ghostActivity.startedAt,
+        distanceKm: ghostActivity.distanceKm,
+        points: ghostActivity.route.points,
+      }
+    : null;
   const compare = ghost ? compareAtKm(activity.route.points, ghost.points, 5) : [];
 
   const zones = hrZones([

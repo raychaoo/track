@@ -102,6 +102,8 @@ export interface Activity {
   route: RouteData;
   /** 导入时用轨迹点离线反查出的省份 / 城市，读库时只做 JSON.parse */
   region?: RouteRegion | null;
+  /** 同一条路线的分组 id（导入时按起点/距离/运动类型归组） */
+  routeGroup?: string | null;
   weather: WeatherDaily | null;
   photos: Photo[];
 }

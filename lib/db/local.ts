@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describeRoute } from "@/lib/geo/regions";
+import { overviewPoints } from "@/lib/map/simplify";
 import type { Activity, ActivitySummary, Photo } from "@/lib/types";
-import type { ActivityStore, RouteSummary } from "./store";
+import type { ActivityStore, RouteCard, RouteHead } from "./store";
 
 /**
  * 本地开发用的只读适配器：直接读 data/seed.json。
@@ -65,7 +66,7 @@ function load(): Activity[] {
 }
 
 export function createLocalStore(): ActivityStore {
-  // 生产环境读 D1 的 region_json 列；只有本地开发会走这里，实时算一次无妨
+  // 生产环境读 D1 里导入时算好的列；只有本地开发会走这里，实时算一次无妨
   const withRegion = (activity: Activity): Activity =>
     activity.region !== undefined
       ? activity
@@ -84,7 +85,7 @@ export function createLocalStore(): ActivityStore {
       return found ? withRegion(found) : null;
     },
 
-    async listRoutes(): Promise<RouteSummary[]> {
+    async listRoutes() {
       return load().map((a) => ({
         slug: a.slug,
         sport: a.sport,
@@ -95,6 +96,43 @@ export function createLocalStore(): ActivityStore {
         points: a.route.points,
         bounds: a.route.bounds,
       }));
+    },
+
+    async listCards(): Promise<RouteCard[]> {
+      return load().map((a) => ({
+        slug: a.slug,
+        sport: a.sport,
+        title: a.title,
+        startedAt: a.startedAt,
+        distanceKm: a.distanceKm,
+        durationSec: a.durationSec,
+        pointCount: a.route.points.length,
+        region: withRegion(a).region ?? null,
+        points: overviewPoints(a.route.points),
+      }));
+    },
+
+    async listHeads(): Promise<RouteHead[]> {
+      return load().map((a) => {
+        const first = a.route.points[0];
+        return {
+          slug: a.slug,
+          sport: a.sport,
+          title: a.title,
+          startedAt: a.startedAt,
+          distanceKm: a.distanceKm,
+          durationSec: a.durationSec,
+          avgHr: a.avgHr,
+          startLat: first?.[0] ?? null,
+          startLon: first?.[1] ?? null,
+          routeGroup: null,
+        };
+      });
+    },
+
+    async listGroup(): Promise<RouteHead[]> {
+      // 本地开发没有归组数据，同路线列表为空
+      return [];
     },
   };
 }

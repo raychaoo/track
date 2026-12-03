@@ -9,7 +9,8 @@ import { SportCard } from "@/components/overview/SportCard";
 import { YearChart } from "@/components/overview/YearChart";
 import { KpiPanel } from "@/components/kpi/KpiPanel";
 import { Button } from "@/components/ui/button";
-import { listRoutesCached, listSummariesCached } from "@/lib/db";
+import { listCardsCached, listSummariesCached } from "@/lib/db";
+import { overviewPoints } from "@/lib/map/simplify";
 import {
   buildMonthSeries,
   computeOverview,
@@ -26,7 +27,6 @@ import {
   yearlyRows,
 } from "@/lib/data/metrics";
 import { SPORT_LABEL } from "@/lib/format";
-import { overviewPoints } from "@/lib/map/simplify";
 import type { Sport } from "@/lib/types";
 
 export const metadata: Metadata = { title: "总览" };
@@ -43,7 +43,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
   const yearParam = first(sp.year);
   const sportParam = first(sp.sport);
 
-  const [all, routes] = await Promise.all([listSummariesCached(), listRoutesCached()]);
+  const [all, cards] = await Promise.all([listSummariesCached(), listCardsCached()]);
   const years = listYears(all);
 
   const year = yearParam && years.includes(yearParam) ? yearParam : null;
@@ -60,13 +60,13 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
   const yearRows = yearlyRows(sportOnly);
   const records = personalRecords(stats);
 
-  const filteredRoutes = routes.filter(
+  const filteredCards = cards.filter(
     (r) => (!year || r.startedAt.startsWith(year)) && (sport === "all" || r.sport === sport)
   );
-  const explore = explorationStats(filteredRoutes);
+  const explore = explorationStats(filteredCards);
   // 概览地图只画轮廓：完整点集（约 6.6 万个点）塞进 RSC payload 会把 HTML 撑到 3.8MB，
   // 抽稀 + 只留经纬度后体积降到十分之一，视觉上看不出差别。
-  const mapRoutes = filteredRoutes.map((r) => ({
+  const mapRoutes = filteredCards.map((r) => ({
     slug: r.slug,
     sport: r.sport,
     points: overviewPoints(r.points),
@@ -166,7 +166,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
       <div className="mt-3.5">
         <FootprintCard
           routes={mapRoutes}
-          routeCount={filteredRoutes.length}
+          routeCount={filteredCards.length}
           totalKm={stats.totalDistance}
         />
       </div>
