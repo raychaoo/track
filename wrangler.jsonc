@@ -3,7 +3,7 @@
   "name": "track",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-11-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // 线上入口：自定义域名 track.raychaooo.com（DNS 记录与证书由 Workers 自动创建）。
   // workers_dev 保留为 true，用于首次部署后直接用 *.workers.dev 兜底访问与排查。
   "workers_dev": true,
@@ -20,18 +20,36 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  // OpenNext 的 ISR / 数据缓存需要 self reference 回调自己（重新生成 + 打标签）
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "track"
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "track-db",
       "database_id": "2e271bf2-9040-470c-80ab-48108019e65a",
       "migrations_dir": "migrations"
+    },
+    {
+      // revalidateTag 的落库表（migrations/0003_next_tag_cache.sql），复用同一个库
+      "binding": "NEXT_TAG_CACHE_D1",
+      "database_name": "track-db",
+      "database_id": "2e271bf2-9040-470c-80ab-48108019e65a"
     }
   ],
   "r2_buckets": [
     {
       "binding": "PHOTOS",
       "bucket_name": "track-photos"
+    },
+    {
+      // 增量缓存（ISR / unstable_cache 的落盘位置）
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "track-opennext-cache"
     }
   ],
   "observability": {
