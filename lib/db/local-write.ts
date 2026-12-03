@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { boundsOf, previewPath, type GpxStats } from "@/lib/gpx/parse";
+import { decodeSplits, type EncodedSplits } from "@/lib/data/splits";
 import { isAllowedImage } from "@/lib/photos/allowed";
 import type { Activity, Photo, Sport, TrackPoint } from "@/lib/types";
 
@@ -31,6 +32,8 @@ export interface LocalWriteInput {
   gpxCreator: string | null;
   gpxName: string | null;
   gpxType: string | null;
+  splits: EncodedSplits;
+  hrZones: number[];
 }
 
 export interface LocalWriteResult {
@@ -144,6 +147,8 @@ export async function writeLocalImport(
       bounds: boundsOf(input.points),
       preview: previewPath(input.points),
     },
+    splits: decodeSplits(input.splits),
+    hrZoneSeconds: input.hrZones,
     weather: null,
     photos,
   };

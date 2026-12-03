@@ -271,6 +271,9 @@ export function ImportPanel() {
       startedAt: withDate(preview.startedAt, form.date),
       notes: form.notes.trim() || null,
       points: preview.points,
+      // 分段与心率区间在浏览器算好，服务端只做形状校验
+      splits: preview.splits,
+      hrZones: preview.hrZones,
       // 在浏览器里算：城市边界数据随导入页一起加载，服务端零开销
       region: describeRoute(preview.points),
       // 原始经纬度，不做抽稀：落库的几何要和源文件对得上

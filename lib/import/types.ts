@@ -1,4 +1,5 @@
 import type { RouteRegion } from "@/lib/geo/regions";
+import type { EncodedSplits } from "@/lib/data/splits";
 import type { GpxStats } from "@/lib/gpx/parse";
 import type { RouteBounds, Sport, TrackPoint } from "@/lib/types";
 
@@ -20,6 +21,10 @@ export interface GpxPreview {
   points: TrackPoint[];
   bounds: RouteBounds;
   preview: string;
+  /** 1/5/10km 分段，导入时算好（详情页只解码） */
+  splits: EncodedSplits;
+  /** Z1–Z5 各区间秒数 */
+  hrZones: number[];
   /** 抽稀后真正写库的点数 */
   pointCount: number;
   /** 原始 GPX 里的 trkpt 数量，用于描述文案 */
@@ -35,6 +40,10 @@ export interface ImportPayload {
   startedAt: string;
   notes: string | null;
   points: TrackPoint[];
+  /** 浏览器里算好的 1/5/10km 分段（服务端只校验，不重算） */
+  splits?: EncodedSplits;
+  /** 浏览器里算好的 Z1–Z5 区间秒数 */
+  hrZones?: number[];
   /** 浏览器里算好的省份 / 城市归属，服务端只负责存 */
   region?: RouteRegion | null;
   /** 原始经纬度（与源数据一致，不抽稀），列表页地图用 */

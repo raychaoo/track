@@ -15,9 +15,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { isAdmin } from "@/lib/auth/guard";
 import { getStore, listSummariesCached } from "@/lib/db";
-import { hrZones } from "@/lib/data/insights";
+import { hrZonesFromSeconds } from "@/lib/data/insights";
 import { compareAtKm, type SameRouteMatch } from "@/lib/data/sameRoute";
-import { computeSplits, formatSplitTime } from "@/lib/data/splits";
+import { formatSplitTime } from "@/lib/data/splits";
 import { describeRoute, isPlaceholderLocation } from "@/lib/geo/regions";
 import {
   formatClock,
@@ -113,16 +113,11 @@ export default async function TrackPage({
     : null;
   const compare = ghost ? compareAtKm(activity.route.points, ghost.points, 5) : [];
 
-  const zones = hrZones([
-    { points: activity.route.points, durationSec: activity.durationSec },
-  ]);
+  // 分段与心率区间都是导入时算好的，这里只解码 —— 单请求少 4 次全量遍历
+  const zones = hrZonesFromSeconds([activity.hrZoneSeconds]);
   const zoneTotal = zones.reduce((s, z) => s + z.pct, 0) || 1;
-  const splitsByStep = {
-    1: computeSplits(activity.route.points, 1),
-    5: computeSplits(activity.route.points, 5),
-    10: computeSplits(activity.route.points, 10),
-  };
-  const hasSplits = splitsByStep[1].length > 0;
+  const splitsByStep = activity.splits;
+  const hasSplits = (splitsByStep[1]?.length ?? 0) > 0;
 
   const tiles = [
     { label: "活动距离", value: activity.distanceKm.toFixed(2), unit: "km" },

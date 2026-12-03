@@ -60,7 +60,11 @@ export interface Photo {
   takenAt: string | null;
 }
 
+import type { Split } from "@/lib/data/splits";
 import type { RouteRegion } from "@/lib/geo/regions";
+
+/** 详情页的分段数据：按步长（1 / 5 / 10 km）分组 */
+export type SplitGroups = Record<number, Split[]>;
 
 export interface Activity {
   id: string;
@@ -100,6 +104,10 @@ export interface Activity {
   source: string;
   notes: string | null;
   route: RouteData;
+  /** 导入时算好的 1 / 5 / 10km 分段，详情页只解码不再逐点切分 */
+  splits: SplitGroups;
+  /** 导入时算好的各心率区间秒数（Z1–Z5） */
+  hrZoneSeconds: number[];
   /** 导入时用轨迹点离线反查出的省份 / 城市，读库时只做 JSON.parse */
   region?: RouteRegion | null;
   /** 同一条路线的分组 id（导入时按起点/距离/运动类型归组） */
@@ -109,7 +117,10 @@ export interface Activity {
 }
 
 /** 列表页用的轻量投影：不带轨迹点。 */
-export type ActivitySummary = Omit<Activity, "route" | "photos"> & {
+export type ActivitySummary = Omit<
+  Activity,
+  "route" | "photos" | "splits" | "hrZoneSeconds"
+> & {
   preview: string;
   photoCount: number;
 };

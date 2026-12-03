@@ -1,6 +1,8 @@
 import type { GpxPreview } from "@/lib/import/types";
 import type { Sport } from "@/lib/types";
 import { describeRoute } from "@/lib/geo/regions";
+import { encodeSplits } from "@/lib/data/splits";
+import { hrZoneSeconds } from "@/lib/data/insights";
 import { boundsOf, decimateWithin, parseGpx, previewPath, summarize } from "./parse";
 
 /**
@@ -43,6 +45,8 @@ export function buildGpxPreview(xml: string, fileName: string): GpxPreviewResult
       ? parsed.startTime
       : `${todayInShanghai()}T08:00:00+08:00`;
 
+  const stats = summarize(points, parsed.startTime, parsed.endTime);
+
   return {
     ok: true,
     preview: {
@@ -57,9 +61,12 @@ export function buildGpxPreview(xml: string, fileName: string): GpxPreviewResult
       points,
       bounds: boundsOf(points),
       preview: previewPath(points),
+      // 分段与区间在导入侧一次算好，详情页只解码（服务端 10ms CPU 配额留给查询）
+      splits: encodeSplits(points),
+      hrZones: hrZoneSeconds(points, stats.durationSec),
       pointCount: points.length,
       rawPointCount: parsed.points.length,
-      stats: summarize(points, parsed.startTime, parsed.endTime),
+      stats,
     },
   };
 }

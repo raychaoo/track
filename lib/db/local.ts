@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { describeRoute } from "@/lib/geo/regions";
 import { overviewPoints } from "@/lib/map/simplify";
+import { hrZoneSeconds } from "@/lib/data/insights";
+import { computeSplitGroups } from "@/lib/data/splits";
 import type { Activity, ActivitySummary, Photo } from "@/lib/types";
 import type { ActivityStore, RouteCard, RouteHead } from "./store";
 
@@ -60,9 +62,24 @@ function load(): Activity[] {
       });
       return { ...activity, photos };
     })
+    .map(derive)
     .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
   cacheStamp = stamp;
   return cache;
+}
+
+/**
+ * 本地开发专用：seed.json 只存轨迹点，分段 / 区间这些「导入时预计算」的字段
+ * 在读取时补一次（生产走 D1，读的就是导入时写好的列）。
+ */
+function derive(activity: Activity): Activity {
+  if (activity.splits && activity.hrZoneSeconds) return activity;
+  const points = activity.route.points;
+  return {
+    ...activity,
+    splits: activity.splits ?? computeSplitGroups(points),
+    hrZoneSeconds: activity.hrZoneSeconds ?? hrZoneSeconds(points, activity.durationSec),
+  };
 }
 
 export function createLocalStore(): ActivityStore {
@@ -75,7 +92,9 @@ export function createLocalStore(): ActivityStore {
   return {
     async listSummaries(): Promise<ActivitySummary[]> {
       return load().map((activity) => {
-        const { route, photos, ...rest } = withRegion(activity);
+        const { route, photos, splits, hrZoneSeconds, ...rest } = withRegion(activity);
+        void splits;
+        void hrZoneSeconds;
         return { ...rest, preview: route.preview, photoCount: photos.length };
       });
     },

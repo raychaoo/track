@@ -5,6 +5,7 @@ import type {
   RouteBounds,
   TrackPoint,
 } from "@/lib/types";
+import { decodeSplits, type EncodedSplits } from "@/lib/data/splits";
 
 export interface ActivityRow {
   id: string;
@@ -43,6 +44,9 @@ export interface ActivityRow {
   preview: string;
   region_json?: string | null;
   route_group?: string | null;
+  /** 导入时预计算的分段（紧凑数组）与心率区间秒数 */
+  splits_json?: string | null;
+  hr_zones_json?: string | null;
   /** 列表查询用子查询带出来的图片数量 */
   photo_count?: number;
 }
@@ -132,6 +136,30 @@ export function rowToActivity(row: ActivityRow, photoRows: PhotoRow[] = []): Act
   return {
     ...rowToSummary(row),
     route: { points, bounds, preview: row.preview },
+    // 分段 / 区间都是导入时算好的，这里只解码，不再逐点遍历
+    splits: decodeSplits(parseSplits(row.splits_json)),
+    hrZoneSeconds: parseSeconds(row.hr_zones_json),
     photos,
   };
+}
+
+function parseSplits(raw: string | null | undefined): EncodedSplits | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as EncodedSplits;
+  } catch {
+    return null;
+  }
+}
+
+/** 心率区间秒数：只能是 5 个有限非负数，脏数据直接当没有 */
+export function parseSeconds(raw: string | null | undefined): number[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length !== 5) return [];
+    return parsed.map((value) => (typeof value === "number" && Number.isFinite(value) ? value : 0));
+  } catch {
+    return [];
+  }
 }

@@ -6,6 +6,7 @@ import type { D1Database } from "@/lib/db/d1";
 import { resolveLocation } from "@/lib/geo/regions";
 import { resampleTrack } from "@/lib/geo/similarity";
 import { hrZoneSeconds } from "@/lib/data/insights";
+import { encodeSplits, SPLIT_STEPS, type EncodedSplits } from "@/lib/data/splits";
 import type { RouteRegion } from "@/lib/geo/regions";
 import {
   boundsOf,
@@ -46,6 +47,9 @@ interface InsertInput {
   routeGroup?: string | null;
   region?: RouteRegion | null;
   overview?: [number, number][];
+  /** 浏览器算好的分段与心率区间；旧批量路径由服务端现场算 */
+  splits: EncodedSplits;
+  hrZones: number[];
 }
 
 interface LegacyResult {
@@ -105,6 +109,62 @@ function normalizePoints(input: unknown): TrackPoint[] | null {
   return out;
 }
 
+function numberArray(input: unknown, max: number): number[] | null {
+  if (!Array.isArray(input) || input.length > max) return null;
+  const out: number[] = [];
+  for (const value of input) {
+    if (!isFiniteNumber(value)) return null;
+    out.push(Math.round(value * 1000) / 1000);
+  }
+  return out;
+}
+
+/**
+ * 只接受「紧凑数组」形状的分段数据；形状不对返回 null，
+ * 调用方退回服务端现算（浏览器总会带上，这里是防御性兜底）。
+ */
+function normalizeSplits(input: unknown): EncodedSplits | null {
+  if (!input || typeof input !== "object") return null;
+  const raw = input as { v?: unknown; total?: unknown; steps?: unknown };
+  if (raw.v !== 1 || !isFiniteNumber(raw.total) || raw.total < 0) return null;
+  if (!raw.steps || typeof raw.steps !== "object") return null;
+
+  const steps: EncodedSplits["steps"] = {};
+  for (const step of SPLIT_STEPS) {
+    const value = (raw.steps as Record<string, unknown>)[String(step)];
+    if (value === undefined) continue;
+    if (!value || typeof value !== "object") return null;
+    const row = value as Record<string, unknown>;
+    const a = numberArray(row.a, 400);
+    const d = numberArray(row.d, 400);
+    const s = numberArray(row.s, 400);
+    const g = numberArray(row.g, 400);
+    const h =
+      Array.isArray(row.h) && row.h.length <= 400
+        ? row.h.map((item) => (isFiniteNumber(item) ? Math.round(item) : null))
+        : null;
+    if (!a || !d || !s || !g || !h) return null;
+    if (
+      a.length !== d.length ||
+      a.length !== s.length ||
+      a.length !== g.length ||
+      a.length !== h.length
+    ) {
+      return null;
+    }
+    steps[String(step)] = { a, d, s, g, h };
+  }
+
+  return { v: 1, total: Math.round(raw.total * 1000) / 1000, steps };
+}
+
+function normalizeHrZones(input: unknown): number[] | null {
+  const values = numberArray(input, 5);
+  if (!values || values.length !== 5) return null;
+  if (values.some((value) => value < 0)) return null;
+  return values.map((value) => Math.round(value));
+}
+
 function endTimeFromPoints(startedAt: string, points: TrackPoint[]): string | null {
   const secs = points
     .map((p) => p[5])
@@ -132,8 +192,9 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
         avg_temp_c, min_temp_c, max_temp_c, avg_cadence, max_cadence, avg_power,
         max_power, calories, source, notes, gpx_creator, gpx_name, gpx_type,
         route_json, bounds_json, preview, region_json, route_group,
-        overview_json, point_count, start_lat, start_lon, route_sig_json, hr_zones_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        overview_json, point_count, start_lat, start_lon, route_sig_json, hr_zones_json,
+        splits_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -178,7 +239,8 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
       input.overview?.[0]?.[0] ?? null,
       input.overview?.[0]?.[1] ?? null,
       JSON.stringify(resampleTrack(input.points)),
-      JSON.stringify(hrZoneSeconds(input.points, input.stats.durationSec))
+      JSON.stringify(input.hrZones),
+      JSON.stringify(input.splits)
     )
     .run();
 
@@ -216,6 +278,10 @@ async function confirmImport(
 
   const endTime = endTimeFromPoints(startedAt, points);
   const stats = summarize(points, startedAt, endTime);
+  // 分段 / 心率区间由浏览器算好；缺失或形状不对时退回服务端现算
+  const splits = normalizeSplits(payload.splits) ?? encodeSplits(points);
+  const hrZones =
+    normalizeHrZones(payload.hrZones) ?? hrZoneSeconds(points, stats.durationSec);
 
   const location = resolveLocation(
     typeof payload.location === "string" ? payload.location : null,
@@ -263,6 +329,8 @@ async function confirmImport(
       region: payload.region ?? null,
       // 归组由用户在导入页决定：带 group 就并入，否则新建一个
       routeGroup: payload.routeGroup ?? newRouteGroupId(),
+      splits,
+      hrZones,
     });
 
     await db
@@ -294,6 +362,8 @@ async function confirmImport(
         gpxCreator,
         gpxName,
         gpxType,
+        splits,
+        hrZones,
       },
       photo
     );
@@ -337,6 +407,9 @@ async function legacyBatch(db: D1Database | null, form: FormData): Promise<Respo
 
       const points = decimateWithin(parsed.points);
       const stats = summarize(points, parsed.startTime, parsed.endTime);
+      // 旧批量路径没有浏览器算好的派生数据，服务端现算一次（主理人手动触发，CPU 不是瓶颈）
+      const splits = encodeSplits(points);
+      const hrZones = hrZoneSeconds(points, stats.durationSec);
       const startedAt =
         parsed.startTime && Number.isFinite(Date.parse(parsed.startTime))
           ? parsed.startTime
@@ -355,6 +428,8 @@ async function legacyBatch(db: D1Database | null, form: FormData): Promise<Respo
           gpxCreator: cleanMeta(parsed.creator, 120),
           gpxName: cleanMeta(parsed.name, 160),
           gpxType: cleanMeta(parsed.gpxType, 80),
+          splits,
+          hrZones,
         });
 
         await db
@@ -377,6 +452,8 @@ async function legacyBatch(db: D1Database | null, form: FormData): Promise<Respo
             gpxCreator: cleanMeta(parsed.creator, 120),
             gpxName: cleanMeta(parsed.name, 160),
             gpxType: cleanMeta(parsed.gpxType, 80),
+            splits,
+            hrZones,
           },
           null
         );
