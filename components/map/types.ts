@@ -1,0 +1,38 @@
+import type { ColorMode } from "@/lib/map/color";
+import type { TrackPoint } from "@/lib/types";
+
+export interface MapRoute {
+  slug: string;
+  sport: string;
+  title?: string;
+  points: TrackPoint[];
+}
+
+export interface PlaybackState {
+  km: number;
+  sec: number;
+  speedKmh: number;
+  progress: number;
+}
+
+export interface TrackMapProps {
+  routes: MapRoute[];
+  /** multi：全部轨迹叠加，细线；single：单条，粗线 */
+  variant?: "multi" | "single";
+  className?: string;
+  activeSlug?: string | null;
+  /** 点击列表后要聚焦的路线；变化时地图飞向该轨迹的边界 */
+  focusSlug?: string | null;
+  /** 每次点击都递增，让「再次点击同一条」也能重新聚焦 */
+  focusNonce?: number;
+  /** 作为“幽灵”对比的路线，用虚线灰色画在下面 */
+  ghostSlug?: string | null;
+  onSelect?: (slug: string) => void;
+  zoomControls?: boolean;
+  /** standard：按运动类型分类着色；glow：全部轨迹叠成暖橙荧光 */
+  mapStyle?: "standard" | "glow";
+  /** sport：按运动类型单色；ele / hr / speed：按数值渐变 */
+  colorBy?: ColorMode;
+  playback?: boolean;
+  onPlayback?: (state: PlaybackState | null) => void;
+}

@@ -94,3 +94,7 @@ docs/                架构、路线图、海报备忘等
   `npx wrangler d1 execute track-db --remote --file=data/seed.sql`（**不要**在 SQL 里加 `BEGIN/COMMIT`，远端 D1 会拒绝）。
 - 线上 secrets：`ADMIN_TOKEN`（`/import` 登录口令）、`SESSION_SECRET`（签名 cookie），用 `npx wrangler secret put <NAME>` 写入。
 - `NEXT_PUBLIC_GISCUS_*` 在构建期内联，CI 里已在 workflow 的 `env` 中给出。
+- 地图：`NEXT_PUBLIC_AMAP_KEY` / `NEXT_PUBLIC_AMAP_SECURITY_CODE`（Web端 JS API，构建期内联）。
+  仓库 Variables 同名配置，workflow 里已注入；不配则自动回退到 Leaflet + 栅格瓦片。
+  配了之后亮色用官方「月光银」、暗色用「幻影黑」主题，记得在高德控制台把
+  `localhost` 与 `track.raychaooo.com` 加进 Key 的域名白名单。

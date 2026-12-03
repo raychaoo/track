@@ -297,17 +297,31 @@
 */
 
 /* ---------- Leaflet 地图 ---------- */
+/* 底图走栅格瓦片，无法用 amap://styles/light|dark（那需要 JS API + Key）。
+   这里用滤镜分别近似「月光银」与「幻影黑」：降饱和压掉橙色高速，
+   提亮到浅银灰；暗色则反相去色成近黑。彩色轨迹始终是视觉主体。 */
 .track-tiles {
-  filter: saturate(0.55) contrast(0.95) brightness(1.04);
+  filter: grayscale(0.35) saturate(0.45) contrast(0.9) brightness(1.1);
 }
 
 [data-theme='dark'] .track-tiles {
-  filter: invert(0.9) hue-rotate(180deg) grayscale(0.55) sepia(0.25) contrast(0.9) brightness(0.72);
+  filter: invert(0.9) hue-rotate(180deg) grayscale(0.9) contrast(0.95) brightness(0.56);
 }
 
 .track-map .leaflet-container {
   background: var(--surface-2);
   font-family: var(--font-sans);
+}
+
+/* 高德 JS API 底图：主题由 setMapStyle 控制，不再叠加 CSS 滤镜 */
+.track-map .amap-container {
+  background: var(--surface-2);
+  font-family: var(--font-sans);
+}
+
+.track-map .amap-logo,
+.track-map .amap-copyright {
+  display: none !important;
 }
 
 .track-map .leaflet-control-zoom {

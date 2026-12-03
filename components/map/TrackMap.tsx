@@ -1,26 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import type { Map as LeafletMap, Polyline, CircleMarker } from "leaflet";
+import type { LatLngBounds, LayerGroup, Map as LeafletMap, Polyline, CircleMarker } from "leaflet";
 import { AMAP_TILE, wgs84ToGcj02 } from "@/lib/map/gcj02";
 import { focusBounds } from "@/lib/map/geo";
 import { colorForValue, rangeOf, valueSeries, type ColorMode } from "@/lib/map/color";
 import type { TrackPoint } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { hasAmapKey } from "@/lib/map/amap";
+import { AmapTrackMap } from "./AmapTrackMap";
+import type { MapRoute, PlaybackState, TrackMapProps } from "./types";
 
-export interface MapRoute {
-  slug: string;
-  sport: string;
-  title?: string;
-  points: TrackPoint[];
-}
-
-export interface PlaybackState {
-  km: number;
-  sec: number;
-  speedKmh: number;
-  progress: number;
-}
+export type { MapRoute, PlaybackState, TrackMapProps };
 
 const COLOR: Record<string, string> = {
   cycling: "#c0674a",
@@ -30,37 +21,51 @@ const COLOR: Record<string, string> = {
 
 const GHOST_COLOR = "#8ca3b0";
 
-interface Props {
-  routes: MapRoute[];
-  /** multi：全部轨迹叠加，细线；single：单条，粗线 */
-  variant?: "multi" | "single";
-  className?: string;
-  activeSlug?: string | null;
-  /** 作为“幽灵”对比的路线，用虚线灰色画在下面 */
-  ghostSlug?: string | null;
-  onSelect?: (slug: string) => void;
-  zoomControls?: boolean;
-  /** sport：按运动类型单色；ele / hr / speed：按数值渐变 */
-  colorBy?: ColorMode;
-  playback?: boolean;
-  onPlayback?: (state: PlaybackState | null) => void;
-}
+/** 未选中轨迹在选中态下统一压成中性灰，和选中轨迹的彩色拉开距离 */
+const MUTED_COLOR = "#938c80";
+/** 荧光叠加：全部轨迹共用的暖橙，外圈再套一层更深的晕 */
+const GLOW_LINE = "#ef7a3f";
+const GLOW_ACTIVE = "#ff9a62";
+const GLOW_HALO = "#ff5a2a";
 
-export function TrackMap({
+function LeafletTrackMap({
   routes,
   variant = "multi",
   className,
   activeSlug = null,
+  focusSlug = null,
+  focusNonce = 0,
   ghostSlug = null,
   onSelect,
   zoomControls = false,
+  mapStyle = "standard",
   colorBy = "sport",
   playback = false,
   onPlayback,
-}: Props) {
+}: TrackMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const layersRef = useRef<Map<string, Polyline>>(new Map());
+  /** 数值着色时每条轨迹还带一条透明加粗的“点击热区”，调样式时要跳过它 */
+  const hitLinesRef = useRef<Set<string>>(new Set());
+  /** 全部路线的边界，用于取消选中后回到总览 */
+  const allBoundsRef = useRef<LatLngBounds | null>(null);
+  /** 初始视野边界（focusBounds 去掉异地离群点），取消选中时回到这里 */
+  const overviewBoundsRef = useRef<LatLngBounds | null>(null);
+  /** 每条线当前的基准线宽，hover 加减线宽时用它还原 */
+  const baseWeightsRef = useRef<Map<string, number>>(new Map());
+  /** 每条线的坐标，选中时用来重描一条带描边的“强调线” */
+  const latlngsRef = useRef<Map<string, [number, number][]>>(new Map());
+  /** 选中轨迹的强调层：白色描边 + 原色主线，保证在底图路网里一眼可辨 */
+  const highlightRef = useRef<LayerGroup | null>(null);
+  /** 荧光模式的合并光晕层：所有轨迹先垫一层半透明暖色 */
+  const haloRef = useRef<Polyline | null>(null);
+  /** 每条轨迹的运动类型，切换描边样式 / 选中态时重新上色用 */
+  const sportRef = useRef<Map<string, string>>(new Map());
+  const leafletRef = useRef<typeof import("leaflet") | null>(null);
+  const focusSlugRef = useRef<string | null>(focusSlug);
+  focusSlugRef.current = focusSlug;
+  const lastFocusRef = useRef<string | null>(null);
   const rafRef = useRef<number | null>(null);
   // 回调放 ref，避免父组件重渲染时重建地图
   const onSelectRef = useRef(onSelect);
@@ -78,6 +83,13 @@ export function TrackMap({
     (async () => {
       const L = await import("leaflet");
       if (disposed || !containerRef.current) return;
+      leafletRef.current = L;
+
+      layersRef.current.clear();
+      hitLinesRef.current.clear();
+      latlngsRef.current.clear();
+      baseWeightsRef.current.clear();
+      sportRef.current.clear();
 
       const map = L.map(containerRef.current, {
         zoomControl: zoomControls,
@@ -101,7 +113,9 @@ export function TrackMap({
         : routes.filter((r) => r.points.length > 0).map(toLatLngs);
 
       if (initialLatLngs.length) {
-        map.fitBounds(L.latLngBounds(initialLatLngs.flat() as [number, number][]), {
+        const overviewBounds = L.latLngBounds(initialLatLngs.flat() as [number, number][]);
+        overviewBoundsRef.current = overviewBounds;
+        map.fitBounds(overviewBounds, {
           padding: [26, 26],
           maxZoom: variant === "single" ? 15 : 13,
           animate: false,
@@ -116,12 +130,30 @@ export function TrackMap({
         className: "track-tiles",
       }).addTo(map);
 
-      for (const r of routes) {
-        if (!r.points.length) continue;
-        const latlngs = toLatLngs(r);
+      const allLatLngs: [number, number][] = [];
+      const prepared = routes
+        .filter((r) => r.points.length > 0)
+        .map((r) => ({ r, latlngs: toLatLngs(r) }));
+
+      // 荧光模式先铺一层合并光晕；分类着色模式下这条线保持隐藏
+      const halo = L.polyline(
+        prepared.map((item) => item.latlngs),
+        {
+          color: GLOW_HALO,
+          weight: mapStyle === "glow" ? 10 : 0,
+          opacity: mapStyle === "glow" ? 0.26 : 0,
+          lineCap: "round",
+          lineJoin: "round",
+          interactive: false,
+        }
+      ).addTo(map);
+      haloRef.current = halo;
+
+      for (const { r, latlngs } of prepared) {
+        latlngs.forEach((ll) => allLatLngs.push(ll));
         const isActive = activeSlug === r.slug;
         const isGhost = ghostSlug === r.slug;
-        const weight = isGhost ? 2.5 : variant === "single" ? 4 : isActive ? 3.5 : 2.5;
+        const weight = isGhost ? 2.5 : variant === "single" ? 4 : isActive ? 4.6 : 2.5;
         let line: Polyline;
 
         if (isGhost) {
@@ -149,11 +181,13 @@ export function TrackMap({
             }).addTo(group);
           }
           line = L.polyline(latlngs, { color: "#000", weight: 14, opacity: 0 }).addTo(map);
+          hitLinesRef.current.add(r.slug);
         } else {
           line = L.polyline(latlngs, {
-            color: COLOR[r.sport] ?? COLOR.other,
+            color: mapStyle === "glow" ? GLOW_LINE : (COLOR[r.sport] ?? COLOR.other),
             weight,
-            opacity: variant === "single" ? 0.95 : isActive ? 1 : 0.85,
+            opacity:
+              variant === "single" ? 0.95 : isActive ? 1 : mapStyle === "glow" ? 0.9 : 0.85,
             lineJoin: "round",
             lineCap: "round",
           }).addTo(map);
@@ -161,11 +195,34 @@ export function TrackMap({
 
         if (onSelectRef.current) {
           line.on("click", () => onSelectRef.current?.(r.slug));
-          line.on("mouseover", () => line.setStyle({ weight: weight + 1.5 }));
-          line.on("mouseout", () => line.setStyle({ weight }));
+          line.on("mouseover", () =>
+            line.setStyle({ weight: (baseWeightsRef.current.get(r.slug) ?? weight) + 1.5 })
+          );
+          line.on("mouseout", () =>
+            line.setStyle({ weight: baseWeightsRef.current.get(r.slug) ?? weight })
+          );
         }
 
         layersRef.current.set(r.slug, line);
+        latlngsRef.current.set(r.slug, latlngs);
+        sportRef.current.set(r.slug, r.sport);
+        baseWeightsRef.current.set(r.slug, weight);
+      }
+
+      // 强调层要盖在全部轨迹之上
+      highlightRef.current = L.layerGroup().addTo(map);
+
+      allBoundsRef.current = allLatLngs.length ? L.latLngBounds(allLatLngs) : null;
+
+      // 极端情况下用户在 Leaflet 初始化完成前就点了列表：这里补一次聚焦
+      const pending = focusSlugRef.current;
+      if (pending) {
+        const line = layersRef.current.get(pending);
+        const bounds = line?.getBounds();
+        if (bounds?.isValid()) {
+          map.fitBounds(bounds, { padding: [64, 64], maxZoom: variant === "single" ? 15 : 14, animate: false });
+          lastFocusRef.current = pending;
+        }
       }
 
       /* ---------- 轨迹回放 ---------- */
@@ -221,11 +278,123 @@ export function TrackMap({
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
       layersRef.current.clear();
+      latlngsRef.current.clear();
+      baseWeightsRef.current.clear();
+      sportRef.current.clear();
+      highlightRef.current = null;
+      haloRef.current = null;
       mapRef.current?.remove();
       mapRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [colorBy, playback]);
+
+  /**
+   * 描边样式 + 选中态：只改颜色 / 线宽，不重建地图。
+   * 有选中时其余轨迹统一褪成中性灰，选中轨迹保留彩色并加描边。
+   */
+  useEffect(() => {
+    const glow = mapStyle === "glow";
+
+    haloRef.current?.setStyle(
+      glow ? { color: GLOW_HALO, weight: 10, opacity: 0.26 } : { weight: 0, opacity: 0 }
+    );
+
+    const hasFocus = variant === "multi" && Boolean(activeSlug);
+    const baseWeight = variant === "single" ? 4 : 2.5;
+
+    layersRef.current.forEach((line, slug) => {
+      if (hitLinesRef.current.has(slug)) return;
+      if (slug === ghostSlug) return;
+
+      const isActive = slug === activeSlug;
+      const sport = sportRef.current.get(slug) ?? "other";
+      const baseColor = glow ? GLOW_LINE : (COLOR[sport] ?? COLOR.other);
+
+      let weight = baseWeight;
+      let opacity = glow ? 0.9 : 0.85;
+      let color = baseColor;
+
+      if (variant === "single") {
+        opacity = 0.95;
+      } else if (hasFocus) {
+        if (isActive) {
+          weight = 4.6;
+          opacity = 1;
+          color = glow ? GLOW_ACTIVE : baseColor;
+        } else {
+          weight = 2.2;
+          opacity = 0.55;
+          color = MUTED_COLOR;
+        }
+      }
+
+      baseWeightsRef.current.set(slug, weight);
+      line.setStyle({ color, weight, opacity });
+      if (isActive) line.bringToFront();
+    });
+
+    const L = leafletRef.current;
+    const highlight = highlightRef.current;
+    if (!L || !highlight) return;
+    highlight.clearLayers();
+    if (variant !== "multi" || !activeSlug) return;
+
+    const latlngs = latlngsRef.current.get(activeSlug);
+    if (!latlngs) return;
+    const sport = sportRef.current.get(activeSlug) ?? "other";
+    const color = glow ? GLOW_ACTIVE : (COLOR[sport] ?? COLOR.other);
+
+    // 底图路网本身就是橙色系，细线会和道路糊在一起；先描一圈暖白边再压原色
+    L.polyline(latlngs, {
+      color: "#f6f1e8",
+      weight: 9.5,
+      opacity: 0.95,
+      lineCap: "round",
+      lineJoin: "round",
+      interactive: false,
+    }).addTo(highlight);
+    L.polyline(latlngs, {
+      color,
+      weight: 4.8,
+      opacity: 1,
+      lineCap: "round",
+      lineJoin: "round",
+      interactive: false,
+    }).addTo(highlight);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSlug, ghostSlug, variant, routes, mapStyle]);
+
+  /** 列表点击 → 地图飞向这条轨迹；取消选中 → 回到全部轨迹视野 */
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (focusSlug) {
+      const line = layersRef.current.get(focusSlug);
+      const bounds = line?.getBounds();
+      if (!bounds?.isValid()) return;
+      map.flyToBounds(bounds, {
+        padding: [64, 64],
+        maxZoom: variant === "single" ? 15 : 14,
+        duration: 0.7,
+      });
+      lastFocusRef.current = focusSlug;
+      return;
+    }
+
+    if (!lastFocusRef.current) return;
+    lastFocusRef.current = null;
+    const bounds = overviewBoundsRef.current ?? allBoundsRef.current;
+    if (bounds?.isValid()) {
+      map.flyToBounds(bounds, {
+        padding: [26, 26],
+        maxZoom: 13,
+        duration: 0.7,
+      });
+    }
+    // focusNonce 让「再次点击同一条轨迹」也能重新聚焦
+  }, [focusSlug, focusNonce, variant]);
 
   return (
     <div
@@ -235,4 +404,12 @@ export function TrackMap({
       aria-label="轨迹地图"
     />
   );
+}
+
+/**
+ * 地图入口：配了高德 JS API Key 就用官方主题底图（月光银 / 幻影黑），
+ * 否则回退到 Leaflet + 高德栅格瓦片。
+ */
+export function TrackMap(props: TrackMapProps) {
+  return hasAmapKey() ? <AmapTrackMap {...props} /> : <LeafletTrackMap {...props} />;
 }

@@ -38,6 +38,8 @@ jobs:
 
       # NEXT_PUBLIC_* 在构建期被内联进前端产物，因此必须在这里注入。
       # 这三个 giscus 标识本身就是公开的（浏览器里可见），直接写值即可。
+      # 高德 JS API 的 Key / 安全密钥同样是前端可见的公开配置，
+      # 放在仓库 Variables 里，域名白名单由高德控制台负责。
       - name: Build (OpenNext) and deploy
         run: npm run cf:deploy
         env:
@@ -48,3 +50,5 @@ jobs:
           NEXT_PUBLIC_GISCUS_REPO_ID: R_kgDOWD2V6g
           NEXT_PUBLIC_GISCUS_CATEGORY: General
           NEXT_PUBLIC_GISCUS_CATEGORY_ID: DIC_kwDOWD2V6s4DMeme
+          NEXT_PUBLIC_AMAP_KEY: ${{ vars.NEXT_PUBLIC_AMAP_KEY }}
+          NEXT_PUBLIC_AMAP_SECURITY_CODE: ${{ vars.NEXT_PUBLIC_AMAP_SECURITY_CODE }}
