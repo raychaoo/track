@@ -95,13 +95,19 @@ export function rowToSummary(row: ActivityRow): ActivitySummary {
 
 export function rowToActivity(row: ActivityRow, photoRows: PhotoRow[] = []): Activity {
   let points: TrackPoint[] = [];
-  let bounds: RouteBounds = { minLat: 0, minLon: 0, maxLat: 0, maxLon: 0 };
+  let bounds: RouteBounds | null = null;
   try {
     points = JSON.parse(row.route_json) as TrackPoint[];
-    bounds = JSON.parse(row.bounds_json) as RouteBounds;
+    bounds = JSON.parse(row.bounds_json) as RouteBounds | null;
   } catch {
     /* 轨迹坏了也不该让详情页 500，降级成空路线 */
   }
+  // 室内活动没有轨迹点，边界一律视为无，避免地图缩放到 0,0
+  if (!Array.isArray(points) || !points.length) {
+    points = [];
+    bounds = null;
+  }
+  if (!bounds || typeof bounds.minLat !== "number") bounds = null;
   const photos: Photo[] = photoRows.map((p) => ({
     id: p.id,
     key: p.r2_key,

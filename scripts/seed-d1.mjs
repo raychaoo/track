@@ -18,6 +18,8 @@ const activities = seed.activities ?? [];
 const outFile = process.argv[2] || path.join(root, "data", "seed.sql");
 
 const str = (v) => (v === null || v === undefined || v === "" ? "NULL" : `'${String(v).replace(/'/g, "''")}'`);
+/** preview 列是 NOT NULL，空轨迹要写空串而不是 NULL */
+const strRaw = (v) => `'${String(v ?? "").replace(/'/g, "''")}'`;
 const num = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? "NULL" : Number(v));
 
 const lines = [
@@ -28,32 +30,62 @@ const lines = [
 
 for (const a of activities) {
   lines.push(
-    "INSERT OR REPLACE INTO activities (id, slug, title, sport, started_at, location, distance_km, duration_sec, elapsed_sec, elevation_gain_m, max_altitude_m, avg_speed_kmh, max_speed_kmh, avg_hr, max_hr, calories, source, notes, route_json, bounds_json, preview) VALUES (" +
+    "INSERT OR REPLACE INTO activities (id, slug, title, sport, started_at, ended_at, location, distance_km, duration_sec, elapsed_sec, elevation_gain_m, descent_m, max_altitude_m, min_altitude_m, avg_speed_kmh, max_speed_kmh, avg_hr, max_hr, avg_temp_c, min_temp_c, max_temp_c, avg_cadence, max_cadence, avg_power, max_power, gpx_creator, gpx_name, gpx_type, calories, source, notes, route_json, bounds_json, preview) VALUES (" +
       [
         str(a.id),
         str(a.slug),
         str(a.title),
         str(a.sport),
         str(a.startedAt),
+        str(a.endedAt),
         str(a.location),
         num(a.distanceKm),
         num(a.durationSec),
         num(a.elapsedSec),
         num(a.elevationGainM),
+        num(a.descentM),
         num(a.maxAltitudeM),
+        num(a.minAltitudeM),
         num(a.avgSpeedKmh),
         num(a.maxSpeedKmh),
         num(a.avgHr),
         num(a.maxHr),
+        num(a.avgTempC),
+        num(a.minTempC),
+        num(a.maxTempC),
+        num(a.avgCadence),
+        num(a.maxCadence),
+        num(a.avgPower),
+        num(a.maxPower),
+        str(a.gpxCreator),
+        str(a.gpxName),
+        str(a.gpxType),
         num(a.calories),
         str(a.source),
         str(a.notes),
         str(JSON.stringify(a.route.points)),
         str(JSON.stringify(a.route.bounds)),
-        str(a.route.preview),
+        strRaw(a.route.preview),
       ].join(", ") +
       ");"
   );
+
+  for (const [index, photo] of (a.photos ?? []).entries()) {
+    lines.push(
+      "INSERT OR REPLACE INTO activity_photos (id, activity_id, r2_key, caption, width, height, taken_at, sort) VALUES (" +
+        [
+          str(photo.id),
+          str(a.id),
+          str(photo.key),
+          str(photo.caption),
+          num(photo.width),
+          num(photo.height),
+          str(photo.takenAt),
+          index,
+        ].join(", ") +
+        ");"
+    );
+  }
 
   if (a.weather) {
     const w = a.weather;

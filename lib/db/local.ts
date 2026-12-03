@@ -47,9 +47,16 @@ function load(): Activity[] {
   cache = [...local, ...parsed.activities]
     .map((activity) => {
       const extra = photoOverrides[activity.slug];
-      return extra?.length
-        ? { ...activity, photos: [...(activity.photos ?? []), ...extra] }
-        : activity;
+      if (!extra?.length) return activity;
+      // 按 id 去重：seed 里已带的照片与本地覆盖表可能指向同一张，
+      // 直接拼接会让详情页把同一张图渲染多次。
+      const seen = new Set<string>();
+      const photos = [...(activity.photos ?? []), ...extra].filter((photo) => {
+        if (seen.has(photo.id)) return false;
+        seen.add(photo.id);
+        return true;
+      });
+      return { ...activity, photos };
     })
     .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
   cacheStamp = stamp;

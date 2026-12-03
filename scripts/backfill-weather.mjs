@@ -43,13 +43,20 @@ const today = new Date().toISOString().slice(0, 10);
 const recentCutoff = new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10);
 
 const groups = new Map();
+const noTrack = [];
 for (const act of pending) {
+  // 动感单车等室内活动没有坐标，天气无从谈起，直接跳过
+  if (!Array.isArray(act.route?.points) || !act.route.points.length) {
+    noTrack.push(act.id);
+    continue;
+  }
   const date = act.startedAt.slice(0, 10);
   const [lat, lon] = midpoint(act.route.points);
   const key = `${date}|${lat}|${lon}`;
   if (!groups.has(key)) groups.set(key, { date, lat, lon, ids: [] });
   groups.get(key).ids.push(act.id);
 }
+if (noTrack.length) console.log(`跳过 ${noTrack.length} 条无轨迹活动（室内/无 GPS）`);
 
 console.log(`合并成 ${groups.size} 次请求`);
 

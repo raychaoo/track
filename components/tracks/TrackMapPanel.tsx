@@ -46,6 +46,22 @@ export function TrackMapPanel({ route, ghost = null, zoomControls }: Props) {
   const unit = mode === "ele" ? "m" : mode === "speed" ? "km/h" : "bpm";
   const totalKm = route.points.at(-1)?.[4] ?? 0;
 
+  // 动感单车 / 室内训练没有 GPS：不画空地图，也不显示无效的回放条
+  if (route.points.length < 2) {
+    return (
+      <div className="grid h-full w-full place-items-center bg-card">
+        <div className="px-6 text-center">
+          <p className="text-sm font-semibold text-foreground">室内活动 · 无轨迹</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+            该活动没有 GPS 记录（如动感单车），
+            <br />
+            时长、心率、踏频等数据仍然完整。
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative h-full w-full">
       <TrackMap

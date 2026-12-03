@@ -27,7 +27,8 @@ export interface RouteBounds {
 
 export interface RouteData {
   points: TrackPoint[];
-  bounds: RouteBounds;
+  /** 无 GPS 的活动（动感单车、室内训练）没有边界，地图侧要按空轨迹降级 */
+  bounds: RouteBounds | null;
   /** 1024×1024 画布上的归一化折线，用于列表 / 卡片缩略图 */
   preview: string;
 }

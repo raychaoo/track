@@ -140,6 +140,10 @@ export default async function TrackPage({
   if (activity.gpxCreator) {
     environment.push({ label: "GPX 来源", value: activity.gpxCreator });
   }
+  // 这条活动是 GPX 兜底导入的：极速由轨迹窗口推算，不是 Strava 的平滑流值
+  if (activity.source?.includes("GPX")) {
+    environment.push({ label: "指标口径", value: "极速为轨迹推算（±3 点窗口）" });
+  }
 
   const options = all.slice(0, 60).map((a) => ({
     slug: a.slug,

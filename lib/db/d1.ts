@@ -1,4 +1,4 @@
-import type { Activity, ActivitySummary } from "@/lib/types";
+import type { Activity, ActivitySummary, RouteBounds, TrackPoint } from "@/lib/types";
 import { rowToActivity, rowToSummary, type ActivityRow, type PhotoRow } from "./map";
 import type { ActivityStore, RouteSummary } from "./store";
 
@@ -71,13 +71,8 @@ export function createD1Store(db: D1Database): ActivityStore {
         startedAt: r.started_at,
         distanceKm: r.distance_km,
         durationSec: r.duration_sec,
-        points: safeParse(r.route_json, []),
-        bounds: safeParse(r.bounds_json, {
-          minLat: 0,
-          minLon: 0,
-          maxLat: 0,
-          maxLon: 0,
-        }),
+        points: safeParse(r.route_json, [] as TrackPoint[]),
+        bounds: safeParse<RouteBounds | null>(r.bounds_json, null),
       }));
     },
   };
