@@ -220,6 +220,8 @@ export function ImportPanel() {
       points: preview.points,
       // 在浏览器里算：城市边界数据随导入页一起加载，服务端零开销
       region: describeRoute(preview.points),
+      // 原始经纬度，不做抽稀：落库的几何要和源文件对得上
+      overview: preview.points.map((point) => [point[0], point[1]] as [number, number]),
       gpxCreator: preview.creator,
       gpxName: preview.title,
       gpxType: preview.gpxType,

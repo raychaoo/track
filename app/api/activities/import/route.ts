@@ -4,6 +4,7 @@ import { ACTIVITIES_TAG } from "@/lib/db";
 import { getD1 } from "@/lib/db/raw";
 import type { D1Database } from "@/lib/db/d1";
 import { resolveLocation } from "@/lib/geo/regions";
+import { haversineKm } from "@/lib/map/geo";
 import type { RouteRegion } from "@/lib/geo/regions";
 import {
   boundsOf,
@@ -40,7 +41,9 @@ interface InsertInput {
   gpxName: string | null;
   gpxType: string | null;
   /** 浏览器算好的省市归属；旧批量上传路径没有，写 null */
+  routeGroup?: string | null;
   region?: RouteRegion | null;
+  overview?: [number, number][];
 }
 
 interface LegacyResult {
@@ -110,6 +113,45 @@ function endTimeFromPoints(startedAt: string, points: TrackPoint[]): string | nu
   return new Date(startMs + span * 1000).toISOString();
 }
 
+/**
+ * 同一条路线归组：起点 ≤600m、距离 ±15%、同运动类型，命中就继承已有分组 id。
+ * 只查轻量列（起点 + 距离），不涉及任何轨迹几何，成本可以忽略。
+ */
+async function resolveRouteGroup(
+  db: D1Database,
+  sport: string,
+  distanceKm: number,
+  points: TrackPoint[]
+): Promise<string> {
+  const newId = () => `g${Math.random().toString(36).slice(2, 10)}`;
+  const start = points[0];
+  if (!start) return newId();
+
+  const { results } = await db
+    .prepare(
+      `SELECT route_group, distance_km, start_lat, start_lon
+         FROM activities
+        WHERE route_group IS NOT NULL AND start_lat IS NOT NULL AND sport = ?`
+    )
+    .bind(sport)
+    .all<{
+      route_group: string;
+      distance_km: number;
+      start_lat: number;
+      start_lon: number;
+    }>();
+
+  let best: { group: string; km: number } | null = null;
+  for (const row of results) {
+    const delta = Math.abs(row.distance_km - distanceKm) / Math.max(1, distanceKm);
+    if (delta > 0.15) continue;
+    const km = haversineKm(start[0], start[1], row.start_lat, row.start_lon);
+    if (km > 0.6) continue;
+    if (!best || km < best.km) best = { group: row.route_group, km };
+  }
+  return best?.group ?? newId();
+}
+
 async function insertActivity(db: D1Database, input: InsertInput): Promise<string> {
   const date = input.startedAt.slice(0, 10);
   const slug = `${date}-${shortId()}`;
@@ -122,8 +164,9 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
         max_altitude_m, min_altitude_m, avg_speed_kmh, max_speed_kmh, avg_hr, max_hr,
         avg_temp_c, min_temp_c, max_temp_c, avg_cadence, max_cadence, avg_power,
         max_power, calories, source, notes, gpx_creator, gpx_name, gpx_type,
-        route_json, bounds_json, preview, region_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        route_json, bounds_json, preview, region_json, route_group,
+        overview_json, point_count, start_lat, start_lon)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -161,7 +204,12 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
       JSON.stringify(boundsOf(input.points)),
       previewPath(input.points),
       // 省市归属由浏览器算好传上来（868KB 城市边界数据只在导入页加载），服务端不再解析几何
-      JSON.stringify(input.region ?? null)
+      JSON.stringify(input.region ?? null),
+      input.routeGroup ?? null,
+      JSON.stringify(input.overview ?? []),
+      input.overview?.length ?? 0,
+      input.overview?.[0]?.[0] ?? null,
+      input.overview?.[0]?.[1] ?? null
     )
     .run();
 
@@ -243,6 +291,7 @@ async function confirmImport(
       gpxName,
       gpxType,
       region: payload.region ?? null,
+      routeGroup: await resolveRouteGroup(db, sport, stats.distanceKm, points),
     });
 
     await db

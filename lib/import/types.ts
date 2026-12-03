@@ -37,6 +37,8 @@ export interface ImportPayload {
   points: TrackPoint[];
   /** 浏览器里算好的省份 / 城市归属，服务端只负责存 */
   region?: RouteRegion | null;
+  /** 原始经纬度（与源数据一致，不抽稀），列表页地图用 */
+  overview?: [number, number][];
   gpxCreator?: string | null;
   gpxName?: string | null;
   gpxType?: string | null;
