@@ -56,4 +56,6 @@ export interface ImportConfirmResult {
   slug: string;
   stats: GpxStats;
   photo: ImportPhotoResult;
+  /** 原始 GPX 是否成功留档（没绑定 R2 时为 false，导出会退回重建） */
+  gpxSource?: boolean;
 }

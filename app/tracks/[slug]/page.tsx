@@ -229,7 +229,7 @@ export default async function TrackPage({
               notes={activity.notes}
             />
           ) : null}
-          <ExportDialog slug={activity.slug} hasHr={(activity.maxHr ?? 0) > 0} />
+          {admin ? <ExportDialog slug={activity.slug} /> : null}
           <PosterDialog
             slug={activity.slug}
             input={{

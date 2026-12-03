@@ -16,6 +16,7 @@ import {
   type GpxStats,
 } from "@/lib/gpx/parse";
 import type { ImportConfirmResult, ImportPayload, ImportPhotoResult } from "@/lib/import/types";
+import { saveGpxSource } from "@/lib/gpx/source";
 import { saveActivityPhoto } from "@/lib/photos/store";
 import type { Sport, TrackPoint } from "@/lib/types";
 
@@ -187,7 +188,8 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
 async function confirmImport(
   db: D1Database | null,
   payload: ImportPayload,
-  photo: File | null
+  photo: File | null,
+  source: File | null
 ): Promise<Response> {
   if (!payload || typeof payload !== "object") {
     return Response.json({ error: "请求内容不完整" }, { status: 400 });
@@ -299,7 +301,15 @@ async function confirmImport(
     photoResult = local.photo;
   }
 
-  const result: ImportConfirmResult = { ok: true, slug, stats, photo: photoResult };
+  // 原始 GPX 留档：之后「导出 GPX」直接返回这份字节，保证与导入文件一致。
+  // 存失败（没绑定 R2 / 文件过大）不阻断导入，导出时会退回按轨迹重建。
+  // 传 File 而不是 ArrayBuffer：写入路径在 source.ts 里流式交给 R2，避免整份复制。
+  let gpxSource = false;
+  if (source && source.size > 0 && source.size <= MAX_BYTES) {
+    gpxSource = await saveGpxSource(slug, source);
+  }
+
+  const result: ImportConfirmResult = { ok: true, slug, stats, photo: photoResult, gpxSource };
   return Response.json(result);
 }
 
@@ -318,8 +328,8 @@ async function legacyBatch(db: D1Database | null, form: FormData): Promise<Respo
         results.push({ fileName: file.name, status: "error", message: "文件超过 25MB" });
         continue;
       }
-      const xml = await file.text();
-      const parsed = parseGpx(xml, file.name);
+      const buffer = await file.arrayBuffer();
+      const parsed = parseGpx(new TextDecoder().decode(buffer), file.name);
       if (parsed.points.length < 2) {
         results.push({ fileName: file.name, status: "error", message: "解析不到轨迹点" });
         continue;
@@ -373,6 +383,9 @@ async function legacyBatch(db: D1Database | null, form: FormData): Promise<Respo
         slug = local.slug;
       }
 
+      // 旧批量接口也留档原始文件，导出行为和单条导入保持一致
+      await saveGpxSource(slug, file);
+
       results.push({
         fileName: file.name,
         status: "ok",
@@ -419,7 +432,15 @@ export async function POST(request: Request) {
         return Response.json({ error: "payload 不是合法 JSON" }, { status: 400 });
       }
       const photo = form.get("photo");
-      return done(await confirmImport(db, payload, photo instanceof File ? photo : null));
+      const source = form.get("source");
+      return done(
+        await confirmImport(
+          db,
+          payload,
+          photo instanceof File ? photo : null,
+          source instanceof File ? source : null
+        )
+      );
     }
 
     return done(await legacyBatch(db, form));
@@ -431,5 +452,5 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "请求不是合法 JSON" }, { status: 400 });
   }
-  return done(await confirmImport(db, payload, null));
+  return done(await confirmImport(db, payload, null, null));
 }
