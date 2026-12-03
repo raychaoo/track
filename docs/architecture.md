@@ -47,9 +47,9 @@
 ## 5. 导入链路
 
 ```
-/import（站主登录）
- ① 上传 GPX → POST /api/activities/preview
-      服务端解析点集、统计值、抽稀预览图
+/import（主理人登录）
+ ① 上传 GPX → 浏览器本地解析（lib/gpx/preview.ts）
+      解析点集、统计值、抽稀预览图；Worker 不承担 XML 解析
  ② 浏览器端（此时已有完整 points）
       · describeRoute(points)  → 省市归属（868KB 城市边界数据随导入页加载）
       · resampleTrack(points)  → 96 点签名，用于路线相似度
@@ -59,10 +59,34 @@
       返回 { group, count, similarity }
  ④ 用户勾选「并入这一组」或「新建一组」
  ⑤ POST /api/activities/import
-      服务端只做落库：region / overview / 签名 / 心率区间 / group id
+      服务端只做落库：region / overview / 签名 / 心率区间 / group id + 原始 GPX 留档
 ```
 
 服务端在导入时不解析任何几何——这是刻意设计，见第 6 节。
+
+### 5.1 原始 GPX 留档与导出
+
+导入确认时，浏览器把原始 `.gpx` 一并放进 FormData（`source` 字段），服务端原样写入
+R2：`gpx/<slug>/original.gpx`（本地 `next dev` 落到 `data/gpx/<slug>.gpx`，已在 .gitignore）。
+导出先读这份字节，保证**导出的 GPX 与导入文件逐字节一致**：
+
+| 接口 | 用途 | 行为 |
+| --- | --- | --- |
+| `GET /api/tracks/[slug]/gpx` | 单条导出 | 原文件优先，**R2 body 直接流式转发**（不读 D1、不复制字节）；没有留档时用 `lib/gpx/build.ts` 按库内轨迹重建，响应头 `X-Gpx-Source: rebuilt` |
+| 无（浏览器完成） | 批量导出 | 前端 4 并发逐条调用上面的接口，再用 `lib/zip/store.ts` 在浏览器里打 store 模式 zip |
+
+导出接口先过 `guardAdmin()`：GPX 是原始坐标，只对主理人开放。批量导出**故意不设服务端接口**：
+zip 的 CRC32 需要逐字节跑一遍（82 条约 25MB），在免费套餐 10ms CPU 预算下必然 Error 1102，
+因此压缩与 CRC 都放在浏览器，Worker 只承担流式转发。
+
+### 5.2 免费套餐的 CPU 红线
+
+- `isAdmin()` 用 React `cache` 包住：布局与页面在同一请求里只验一次签名；
+  验签 = 1 次原生 HMAC + 等长字符串比较，不再额外跑 crypto。
+- 页面请求路径上不允许出现：全表扫描、`route_json` 解析、`describeRoute` 反查、
+  大 JSON 序列化，或对全部活动做 O(n) 计算。
+- 批量导出 / 海报 / zip 等重活一律放在浏览器；服务端只做“读一行 + 转流”。
+
 
 ## 6. 为什么派生数据要写进库
 

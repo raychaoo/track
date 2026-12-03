@@ -18,7 +18,7 @@
 - **天气上下文**：`scripts/backfill-weather.mjs` 打 Open-Meteo（ERA5 历史 + 近 5 天 forecast），
   93 条活动全部回填成功；详情页展示温度 / 现象 / 风 / 降水 / 日出日落；可导出 D1 SQL。
 - **giscus**：详情页底部评论，跟随主题切换，未配置时降级为提示。
-- **GPX 导入（站主限定）**：HMAC 签名 cookie 登录 + `POST /api/activities/import`，
+- **GPX 导入（主理人限定）**：HMAC 签名 cookie 登录 + `POST /api/activities/import`，
   解析 → 抽稀 15m → 中值滤波算爬升 → 写 D1 + 导入日志；`/import` 对访客只显示登录框。
 - **D1 灌数**：`scripts/seed-d1.mjs` 把种子数据转成幂等 SQL。
 

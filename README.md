@@ -16,7 +16,7 @@ npm run build
 本地默认读 `data/seed.json`，不需要 D1 也能跑。
 让应用走 D1：`TRACK_DB=d1 npm run dev`（先 `wrangler d1 migrations apply track-db --local`）。
 
-站主登录（导入 GPX 用）：
+主理人登录（导入 GPX 用）：
 
 ```bash
 ADMIN_TOKEN=dev-token SESSION_SECRET=随便一串32位 npm run dev
@@ -39,13 +39,18 @@ wrangler d1 execute track-db --local --file=data/seed.sql
 | `/` | 总览：KPI 面板、训练状态、年度对比、运动分布、个人纪录、活跃日历、轨迹足迹、活动记录 |
 | `/insights` | 分析：EF 趋势、TRIMP 负荷、心率区间、地形分布、探索范围 |
 | `/tracks` | 全部轨迹：地图总览 + 卡片网格 |
-| `/tracks/[slug]` | 单条详情：地图、天气、数据、备注、giscus 评论 |
-| `/import` | 站主导入（访客只看到登录框） |
+| `/tracks/[slug]` | 单条详情：地图、天气、数据、备注、giscus 评论、海报、GPX 导出（主理人） |
+| `/import` | 主理人工作台：导入 + 批量导出 GPX（访客看到 403 暂无权限） |
 | `/api/auth/login` | 口令换签名 cookie |
-| `/api/activities/preview` | 解析 GPX 返回预览、抽稀点与统计（需要站主身份） |
-| `/api/activities/import` | 确认导入写 D1 / R2（需要站主身份） |
-| `/api/tracks/[slug]/photos` | 站主给已有活动补图（R2 / 本地） |
-| `/api/photos/[id]` | 公开读取活动图片；站主可 DELETE 删除 |
+| `/api/auth/logout` | 清除口令（顶栏主理人菜单） |
+| `/api/activities/preview` | 解析 GPX 返回预览（保留给脚本；导入页已在浏览器本地解析） |
+| `/api/activities/import` | 确认导入写 D1 / R2，原始 GPX 留档（需要主理人身份） |
+| `/api/tracks/[slug]/gpx` | 原样导出该条 GPX（主理人，原文件走 R2 流式转发） |
+| `/api/tracks/[slug]/photos` | 主理人给已有活动补图（R2 / 本地） |
+| `/api/photos/[id]` | 公开读取活动图片；主理人可 DELETE 删除 |
+
+> 批量导出没有服务端接口：浏览器逐条取回 GPX 后在本地打包 zip，
+> Worker 只做流式转发，不承担 CRC / 压缩的 CPU（免费套餐 10ms 限制）。
 
 ## 目录
 
@@ -64,10 +69,12 @@ components/
 lib/
   db/                数据访问：D1 / 本地 seed / 行映射
   data/              纯计算：统计、指标、洞察
-  gpx/               GPX 解析、抽稀、爬升
+  gpx/               GPX 解析、抽稀、爬升、原文件留档（R2）与重建
+  zip/               store 模式 zip 打包（批量导出，零依赖）
+  poster/            海报 Canvas 合成（深色 / 透明两套方案）
   weather/           WMO 天气码映射
   map/               GCJ-02 纠偏、视野聚类
-  auth/              站主 session
+  auth/              主理人 session
 migrations/          D1 schema
 scripts/             seed / 天气 / D1 SQL / shadcn 同步
 data/seed.json       种子数据（入库）
