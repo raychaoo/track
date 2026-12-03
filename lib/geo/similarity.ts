@@ -7,7 +7,8 @@ const SAMPLES = 96;
  * 把一条轨迹按里程等距重采样成固定数量的经纬度点。
  *
  * 不做任何抽稀意义上的“丢点”：这里只是把「按时间采样的原始点」重排成
- * 「按里程等距的样本」，用于比较形状，原始坐标仍完整存在 overview_json 里。
+ * 「按里程等距的样本」，用于比较形状。样本落库成 route_sig_json（96 点，约 1.5KB），
+ * 原始坐标仍在 R2 的全量点对象里。
  */
 export function resampleTrack(
   points: readonly (readonly [number, number, ...unknown[]])[],

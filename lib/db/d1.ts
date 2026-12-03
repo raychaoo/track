@@ -7,7 +7,7 @@ import {
   type ActivityRow,
   type PhotoRow,
 } from "./map";
-import type { ActivityStore, RouteCard, RouteHead, RouteSummary } from "./store";
+import type { ActivityStore, RouteCard, RouteHead } from "./store";
 
 /* 只声明用到的 D1 子集，免得为了运行时类型再拖一个 workers-types 依赖 */
 export interface D1PreparedStatement {
@@ -27,8 +27,8 @@ const SUMMARY_COLUMNS = `id, slug, title, sport, started_at, location, distance_
   (SELECT COUNT(*) FROM activity_photos p WHERE p.activity_id = activities.id) AS photo_count`;
 
 /**
- * 详情页只读这些小字段。刻意不 SELECT *：那一行里还躺着 route_json（单条 30KB+），
- * D1 序列化它、Worker 反序列化它，全靠这一列白烧 CPU。
+ * 详情页只读这些小字段。刻意不 SELECT *：那样会把 R2 key、splits 之外的
+ * 大字段也一起拖出来，D1 序列化 + Worker 反序列化全是白烧的 CPU。
  */
 const DETAIL_COLUMNS = `id, slug, title, sport, started_at, ended_at, location,
   distance_km, duration_sec, elapsed_sec, elevation_gain_m, descent_m,
@@ -96,35 +96,6 @@ export function createD1Store(db: D1Database): ActivityStore {
     /** 全量点在 R2：D1 里只留 key，这里永远返回 null，由 lib/gpx/points.ts 负责 */
     async getPoints(): Promise<TrackPoint[] | null> {
       return null;
-    },
-
-    async listRoutes(): Promise<RouteSummary[]> {
-      const { results } = await db
-        .prepare(
-          `SELECT slug, sport, title, started_at, distance_km, duration_sec, route_json, bounds_json
-             FROM activities ORDER BY started_at DESC`
-        )
-        .all<{
-          slug: string;
-          sport: string;
-          title: string;
-          started_at: string;
-          distance_km: number;
-          duration_sec: number;
-          route_json: string;
-          bounds_json: string;
-        }>();
-
-      return results.map((r) => ({
-        slug: r.slug,
-        sport: r.sport,
-        title: r.title,
-        startedAt: r.started_at,
-        distanceKm: r.distance_km,
-        durationSec: r.duration_sec,
-        points: safeParse(r.route_json, [] as TrackPoint[]),
-        bounds: safeParse(r.bounds_json, null),
-      }));
     },
 
     /**
@@ -203,14 +174,4 @@ export function createD1Store(db: D1Database): ActivityStore {
       }));
     },
   };
-}
-
-function safeParse<T>(value: string | null, fallback: T): T {
-  if (!value) return fallback;
-  try {
-    const parsed = JSON.parse(value);
-    return (Array.isArray(parsed) ? parsed : fallback) as T;
-  } catch {
-    return fallback;
-  }
 }

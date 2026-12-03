@@ -48,8 +48,7 @@ const REVALIDATE_SECONDS = 3600;
  * React cache 负责「同一请求内只算一次」，unstable_cache 负责「跨请求命中 R2 增量缓存」。
  *
  * 页面本身是 force-dynamic（都读 searchParams 做筛选，ISR 没法整页缓存），
- * 所以把成本最高的两次 D1 读取（摘要 82 行、轨迹含 route_json 约 2.6MB）
- * 挪到 R2 里：命中时不再打库、也不再由 D1 序列化那几个 MB 的 JSON。
+ * 摘要列表（82 行）是列表页唯一还会被反复读取的东西，放缓存里直接省一次 D1 往返。
  */
 export const listSummariesCached = cache(
   unstable_cache(async () => (await getStore()).listSummaries(), ["activities-summaries"], {
@@ -59,18 +58,8 @@ export const listSummariesCached = cache(
 );
 
 /**
- * 注意：这里**不要**再包 unstable_cache。
- *
- * 轨迹数据是一条 ~2.6MB 的 JSON。缓存命中时仍然要把这 2.6MB 反序列化一次，
- * 叠加 D1 查询里的 JSON.parse，单请求 CPU 直接顶到免费版 10ms 上限（Error 1102）。
- * 缓存换来的是墙钟时间，代价是 CPU —— CPU 才是这里的瓶颈。
- * 真正的解法是在导入时把列表页需要的派生数据（省市、抽稀几何）写进库表，
- * 让页面不再读 route_json；那一步需要一次数据回填，待后续处理。
- */
-export const listRoutesCached = cache(async () => (await getStore()).listRoutes());
-/**
- * 列表投影（抽稀几何 + 派生字段）。相比 route_json 只有约 1/6 的体积，
- * 解析开销可以忽略，缓存它不会重演 CPU 超限的问题。
+ * 列表投影：几何已经是两段编码字符串（outline / cells），
+ * 读取侧不做 JSON.parse，也没有大字段，缓存它不会重演 CPU 超限。
  */
 export const listCardsCached = cache(async () => (await getStore()).listCards());
 

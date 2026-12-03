@@ -262,9 +262,8 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
         max_power, calories, source, notes, gpx_creator, gpx_name, gpx_type,
         bounds_json, preview, region_json, route_group,
         point_count, start_lat, start_lon, route_sig_json, hr_zones_json,
-        splits_json, outline, cells, points_key,
-        route_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        splits_json, outline, cells, points_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -311,9 +310,7 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
       JSON.stringify(input.splits),
       input.outline,
       input.cells,
-      input.pointsKey,
-      // 0010 之前 route_json 还是 NOT NULL，占位成空数组；代码已不再读它
-      "[]"
+      input.pointsKey
     )
     .run();
 

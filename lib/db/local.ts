@@ -173,19 +173,6 @@ export function createLocalStore(): ActivityStore {
       return points && points.length ? points : null;
     },
 
-    async listRoutes() {
-      return load().map((a) => ({
-        slug: a.slug,
-        sport: a.sport,
-        title: a.title,
-        startedAt: a.startedAt,
-        distanceKm: a.distanceKm,
-        durationSec: a.durationSec,
-        points: a.route.points ?? [],
-        bounds: a.route.bounds ?? null,
-      }));
-    },
-
     async listCards(): Promise<RouteCard[]> {
       return load().map((a) => {
         const geo = geometryOf(a);

@@ -39,7 +39,6 @@ export interface ActivityRow {
   calories: number | null;
   source: string;
   notes: string | null;
-  route_json: string;
   bounds_json: string;
   preview: string;
   region_json?: string | null;
