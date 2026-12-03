@@ -60,6 +60,8 @@ export interface Photo {
   takenAt: string | null;
 }
 
+import type { RouteRegion } from "@/lib/geo/regions";
+
 export interface Activity {
   id: string;
   slug: string;
@@ -98,6 +100,8 @@ export interface Activity {
   source: string;
   notes: string | null;
   route: RouteData;
+  /** 导入时用轨迹点离线反查出的省份 / 城市，读库时只做 JSON.parse */
+  region?: RouteRegion | null;
   weather: WeatherDaily | null;
   photos: Photo[];
 }

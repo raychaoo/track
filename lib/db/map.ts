@@ -41,6 +41,7 @@ export interface ActivityRow {
   route_json: string;
   bounds_json: string;
   preview: string;
+  region_json?: string | null;
   /** 列表查询用子查询带出来的图片数量 */
   photo_count?: number;
 }
@@ -52,6 +53,15 @@ export interface PhotoRow {
   width: number | null;
   height: number | null;
   taken_at: string | null;
+}
+
+function parseRegion(raw: string | null | undefined): ActivitySummary["region"] {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as ActivitySummary["region"];
+  } catch {
+    return null;
+  }
 }
 
 export function rowToSummary(row: ActivityRow): ActivitySummary {
@@ -88,6 +98,7 @@ export function rowToSummary(row: ActivityRow): ActivitySummary {
     source: row.source,
     notes: row.notes,
     weather: null,
+    region: parseRegion(row.region_json),
     preview: row.preview,
     photoCount: row.photo_count ?? 0,
   };

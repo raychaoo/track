@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { TrackExplorer, type TrackListItem } from "@/components/tracks/TrackExplorer";
 import { listRoutesCached, listSummariesCached } from "@/lib/db";
-import { describeRoute, isPlaceholderLocation, type RouteRegion } from "@/lib/geo/regions";
+import { isPlaceholderLocation, type RouteRegion } from "@/lib/geo/regions";
 import { overviewPoints } from "@/lib/map/simplify";
 import { compactPreview } from "@/lib/map/preview";
 import type { Sport } from "@/lib/types";
@@ -34,13 +34,12 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
 
   const [all, routes] = await Promise.all([listSummariesCached(), listRoutesCached()]);
 
-  // 旧数据没有地点字段：直接按轨迹点离线反查省份 / 途经城市，不依赖外部地理编码服务
+  // 旧数据没有地点字段：省份 / 城市在导入时就已经算好写进 region_json，
+  // 这里只读一列，不再对每条轨迹在 369 个城市多边形里反查（那是 40–80ms CPU）。
   const routeBySlug = new Map(routes.map((route) => [route.slug, route]));
-  const regionBySlug = new Map<string, RouteRegion | null>();
-  for (const route of routes) regionBySlug.set(route.slug, describeRoute(route.points));
 
   const withRegion = all.map((activity) => {
-    const region = regionBySlug.get(activity.slug) ?? null;
+    const region = activity.region ?? null;
     const noPoints = (routeBySlug.get(activity.slug)?.points.length ?? 0) < 2;
     const location = isPlaceholderLocation(activity.location)
       ? (region?.label ?? (noPoints ? "无轨迹数据" : null))

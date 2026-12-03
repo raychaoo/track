@@ -16,7 +16,7 @@ export interface D1Database {
 
 const SUMMARY_COLUMNS = `id, slug, title, sport, started_at, location, distance_km,
   duration_sec, elapsed_sec, elevation_gain_m, max_altitude_m, avg_speed_kmh,
-  max_speed_kmh, avg_hr, max_hr, calories, source, notes, preview,
+  max_speed_kmh, avg_hr, max_hr, calories, source, notes, preview, region_json,
   (SELECT COUNT(*) FROM activity_photos p WHERE p.activity_id = activities.id) AS photo_count`;
 
 export function createD1Store(db: D1Database): ActivityStore {

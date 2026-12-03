@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { describeRoute } from "@/lib/geo/regions";
 import type { Activity, ActivitySummary, Photo } from "@/lib/types";
 import type { ActivityStore, RouteSummary } from "./store";
 
@@ -64,17 +65,23 @@ function load(): Activity[] {
 }
 
 export function createLocalStore(): ActivityStore {
+  // 生产环境读 D1 的 region_json 列；只有本地开发会走这里，实时算一次无妨
+  const withRegion = (activity: Activity): Activity =>
+    activity.region !== undefined
+      ? activity
+      : { ...activity, region: describeRoute(activity.route.points) };
+
   return {
     async listSummaries(): Promise<ActivitySummary[]> {
-      return load().map(({ route, photos, ...rest }) => ({
-        ...rest,
-        preview: route.preview,
-        photoCount: photos.length,
-      }));
+      return load().map((activity) => {
+        const { route, photos, ...rest } = withRegion(activity);
+        return { ...rest, preview: route.preview, photoCount: photos.length };
+      });
     },
 
     async getBySlug(slug: string): Promise<Activity | null> {
-      return load().find((a) => a.slug === slug) ?? null;
+      const found = load().find((a) => a.slug === slug);
+      return found ? withRegion(found) : null;
     },
 
     async listRoutes(): Promise<RouteSummary[]> {

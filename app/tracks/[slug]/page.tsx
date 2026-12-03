@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const store = await getStore();
   const activity = await store.getBySlug(slug);
   if (!activity) return { title: "轨迹未找到" };
-  const region = describeRoute(activity.route.points);
+  const region = activity.region ?? null;
   const location = isPlaceholderLocation(activity.location)
     ? region?.label
     : activity.location!.trim();
@@ -81,7 +81,7 @@ export default async function TrackPage({
   if (!activity) notFound();
 
   // 旧数据 location 为空：用轨迹点离线反查省份 / 途经城市，详情页不再显示“未标注地点”
-  const region = describeRoute(activity.route.points);
+  const region = activity.region ?? null;
   const displayLocation = isPlaceholderLocation(activity.location)
     ? (region?.label ?? null)
     : activity.location!.trim();
