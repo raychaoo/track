@@ -1,4 +1,5 @@
 import { SurfaceCard } from "@/components/ui/surface-card";
+import { sportsWithData } from "@/lib/data/stats";
 import { formatNumber, SPORT_LABEL } from "@/lib/format";
 import type { ActivitySummary, Sport } from "@/lib/types";
 
@@ -34,7 +35,7 @@ export function AbilityScatter({ activities }: { activities: ActivitySummary[] }
       contentClassName="pt-2 pb-3"
       action={
         <div className="flex gap-3">
-          {(Object.keys(COLOR) as Sport[]).map((sport) => (
+          {sportsWithData(list).map((sport) => (
             <span
               key={sport}
               className="flex items-center gap-1.5 text-[10.5px] text-muted-foreground"

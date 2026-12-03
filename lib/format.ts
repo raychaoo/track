@@ -96,5 +96,5 @@ export function formatRelativeDay(iso: string): string {
 export const SPORT_LABEL: Record<string, string> = {
   cycling: "骑行",
   hiking: "徒步",
-  other: "越野",
+  other: "其它",
 };

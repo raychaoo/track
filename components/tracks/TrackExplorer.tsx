@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { SportLegend } from "@/components/map/SportLegend";
 import { TrackMap, type MapRoute } from "@/components/map/TrackMap";
 import { RoutePreview } from "@/components/tracks/RoutePreview";
 import { TrackSearch } from "@/components/tracks/TrackSearch";
 import { Button } from "@/components/ui/button";
+import { sportsWithData } from "@/lib/data/stats";
 import { formatNumber, SPORT_LABEL } from "@/lib/format";
 import type { Sport } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -301,20 +303,7 @@ export function TrackExplorer({
         />
 
         {mapStyle === "standard" ? (
-          <div className="pointer-events-none absolute top-3 right-3 z-10 flex gap-2 rounded-full border border-border/70 bg-card/85 px-3 py-1.5 text-[10.5px] font-semibold backdrop-blur">
-            <span className="flex items-center gap-1.5">
-              <i className="size-1.5 rounded-full bg-cycling" />
-              骑行
-            </span>
-            <span className="flex items-center gap-1.5">
-              <i className="size-1.5 rounded-full bg-hiking" />
-              徒步
-            </span>
-            <span className="flex items-center gap-1.5">
-              <i className="size-1.5 rounded-full bg-other" />
-              越野
-            </span>
-          </div>
+          <SportLegend sports={sportsWithData(items)} className="absolute top-3 right-3 z-10" />
         ) : null}
 
         {selected ? (

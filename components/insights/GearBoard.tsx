@@ -9,6 +9,10 @@ export function GearBoard({ activities }: { activities: ActivitySummary[] }) {
   for (const a of activities) {
     kmBySport.set(a.sport, (kmBySport.get(a.sport) ?? 0) + a.distanceKm);
   }
+  // 没有对应运动数据的分类不出现，避免展示 0 km 的空分类
+  const gearItems = GEAR.filter((gear) => kmBySport.has(gear.sport));
+  const gridCols =
+    gearItems.length >= 3 ? "grid-cols-3" : gearItems.length === 2 ? "grid-cols-2" : "grid-cols-1";
 
   return (
     <SurfaceCard
@@ -20,8 +24,8 @@ export function GearBoard({ activities }: { activities: ActivitySummary[] }) {
       }
       contentClassName="pt-4 pb-4"
     >
-      <div className="grid grid-cols-3 gap-3 max-lg:grid-cols-1">
-        {GEAR.map((gear) => {
+      <div className={`grid gap-3 ${gridCols} max-lg:grid-cols-1`}>
+        {gearItems.map((gear) => {
           const km = kmBySport.get(gear.sport) ?? 0;
           return (
             <div

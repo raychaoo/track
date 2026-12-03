@@ -3,7 +3,7 @@ import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { TopBar } from "@/components/layout/TopBar";
 import { listSummariesCached } from "@/lib/db";
-import { listYears } from "@/lib/data/stats";
+import { listYears, sportsWithData } from "@/lib/data/stats";
 
 export const metadata: Metadata = {
   title: {
@@ -41,9 +41,10 @@ const themeScript = `
 `;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // 顶栏的年份筛选需要全量年份
+  // 顶栏的年份 / 运动类型筛选都需要全量数据，空分类不在筛选里出现
   const all = await listSummariesCached();
   const years = listYears(all);
+  const sports = sportsWithData(all);
   return (
     <html lang="zh-CN" data-theme="light" suppressHydrationWarning>
       <head>
@@ -63,7 +64,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
-        <TopBar years={years} />
+        <TopBar years={years} sports={sports} />
         <main className="mx-auto w-[min(calc(100%-40px),1440px)] pb-24 max-sm:w-[calc(100%-24px)] max-sm:pb-14">
           {children}
         </main>

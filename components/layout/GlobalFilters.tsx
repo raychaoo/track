@@ -10,16 +10,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SPORT_LABEL } from "@/lib/format";
+import type { Sport } from "@/lib/types";
 
-const SPORTS = [
-  { value: "all", label: "全部" },
-  { value: "cycling", label: "骑行" },
-  { value: "hiking", label: "徒步" },
-  { value: "other", label: "越野" },
-];
+const ALL_OPTION = { value: "all", label: "全部" };
 
 /** 顶栏里的全局筛选：年份 + 运动类型，改了就把参数带到当前页面 */
-export function GlobalFilters({ years }: { years: string[] }) {
+export function GlobalFilters({ years, sports }: { years: string[]; sports: Sport[] }) {
   const router = useRouter();
   const pathname = usePathname() ?? "/";
   const searchParams = useSearchParams();
@@ -27,6 +24,10 @@ export function GlobalFilters({ years }: { years: string[] }) {
 
   const year = searchParams?.get("year") ?? "all";
   const sport = searchParams?.get("sport") ?? "all";
+  const sportOptions = [
+    ALL_OPTION,
+    ...sports.map((sport) => ({ value: sport, label: SPORT_LABEL[sport] })),
+  ];
 
   function apply(next: { year?: string; sport?: string }) {
     const params = new URLSearchParams(searchParams?.toString() ?? "");
@@ -69,7 +70,7 @@ export function GlobalFilters({ years }: { years: string[] }) {
         onValueChange={(value: string) => value && apply({ sport: value })}
         className="gap-0 rounded-full border border-border/70 bg-card p-0.5 shadow-[var(--shadow-soft)]"
       >
-        {SPORTS.map((item) => (
+        {sportOptions.map((item) => (
           <ToggleGroupItem
             key={item.value}
             value={item.value}

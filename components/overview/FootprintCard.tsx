@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { SportLegend } from "@/components/map/SportLegend";
 import { TrackMap, type MapRoute } from "@/components/map/TrackMap";
 import { SurfaceCard } from "@/components/ui/surface-card";
+import { sportsWithData } from "@/lib/data/stats";
 
 interface Props {
   routes: MapRoute[];
@@ -30,20 +32,7 @@ export function FootprintCard({ routes, routeCount, totalKm }: Props) {
     >
       <div className="relative h-[380px] overflow-hidden rounded-b-3xl max-sm:h-[260px]">
         <TrackMap routes={routes} />
-        <div className="pointer-events-none absolute bottom-3 left-3 flex gap-2 rounded-full border border-border/70 bg-card/85 px-3 py-1.5 text-[10.5px] font-semibold backdrop-blur">
-          <span className="flex items-center gap-1.5">
-            <i className="size-1.5 rounded-full bg-cycling" />
-            骑行
-          </span>
-          <span className="flex items-center gap-1.5">
-            <i className="size-1.5 rounded-full bg-hiking" />
-            徒步
-          </span>
-          <span className="flex items-center gap-1.5">
-            <i className="size-1.5 rounded-full bg-other" />
-            越野
-          </span>
-        </div>
+        <SportLegend sports={sportsWithData(routes)} className="absolute bottom-3 left-3" />
       </div>
     </SurfaceCard>
   );
