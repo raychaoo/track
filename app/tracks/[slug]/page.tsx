@@ -353,15 +353,7 @@ export default async function TrackPage({
       ) : null}
 
       {hasSplits || matches.length ? (
-        <div
-          id="compare"
-          className={cn(
-            "mt-3.5 grid items-stretch gap-3.5",
-            hasSplits && matches.length
-              ? "grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] max-lg:grid-cols-1"
-              : "grid-cols-1"
-          )}
-        >
+        <div id="compare" className="mt-3.5 flex flex-col gap-3.5">
           {hasSplits ? (
             <SplitsPanel splitsByStep={splitsByStep} distanceKm={activity.distanceKm} />
           ) : null}
@@ -377,41 +369,55 @@ export default async function TrackPage({
           <p className="mb-3 text-[11px] text-muted-foreground">点击一条作为幽灵，地图上会叠出虚线</p>
 
           {matches.length ? (
-            <ul className="flex flex-col gap-1">
-              {matches.slice(0, 6).map((m) => {
-                const active = ghost?.slug === m.slug;
-                const delta = m.durationSec - activity.durationSec;
-                return (
-                  <li key={m.slug}>
-                    <Link
-                      href={active ? `/tracks/${activity.slug}#compare` : `/tracks/${activity.slug}?ghost=${m.slug}#compare`}
-                      className={cn(
-                        "group flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition-colors",
-                        active ? "bg-[var(--brand-soft)]/60" : "hover:bg-secondary/60"
-                      )}
-                    >
-                      <span className="w-[54px] flex-none text-[10.5px] tabular-nums text-muted-foreground">
-                        {m.date.slice(5)}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-[12px] font-semibold">
-                        {m.title}
-                      </span>
-                      <span className="flex-none text-[10.5px] tabular-nums text-muted-foreground">
-                        {m.distanceKm.toFixed(1)} km
-                      </span>
-                      <span
+            <div className="flex flex-col">
+              <div className="grid grid-cols-[46px_minmax(0,1fr)_64px] items-center gap-2 px-2.5 pb-1.5 text-[10px] font-semibold text-muted-foreground sm:grid-cols-[54px_minmax(0,1fr)_72px_72px_56px_88px] sm:gap-3">
+                <span>日期</span>
+                <span>路线</span>
+                <span className="hidden text-right sm:block">距离</span>
+                <span className="hidden text-right sm:block">均速</span>
+                <span className="hidden text-right sm:block">心率</span>
+                <span className="text-right">用时差</span>
+              </div>
+              <ul className="flex flex-col gap-1">
+                {matches.slice(0, 6).map((m) => {
+                  const active = ghost?.slug === m.slug;
+                  const delta = m.durationSec - activity.durationSec;
+                  return (
+                    <li key={m.slug}>
+                      <Link
+                        href={active ? `/tracks/${activity.slug}#compare` : `/tracks/${activity.slug}?ghost=${m.slug}#compare`}
                         className={cn(
-                          "w-[62px] flex-none text-right text-[11px] font-semibold tabular-nums",
-                          delta < 0 ? "text-hiking" : "text-[var(--brand-ink)]"
+                          "group grid grid-cols-[46px_minmax(0,1fr)_64px] items-center gap-2 rounded-xl px-2.5 py-2 transition-colors sm:grid-cols-[54px_minmax(0,1fr)_72px_72px_56px_88px] sm:gap-3",
+                          active ? "bg-[var(--brand-soft)]/60" : "hover:bg-secondary/60"
                         )}
                       >
-                        {delta < 0 ? "快" : "慢"} {formatSplitTime(Math.abs(delta))}
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+                        <span className="text-[10.5px] tabular-nums text-muted-foreground">
+                          {m.date.slice(5)}
+                        </span>
+                        <span className="min-w-0 truncate text-[12px] font-semibold">{m.title}</span>
+                        <span className="hidden text-right text-[10.5px] tabular-nums text-muted-foreground sm:block">
+                          {m.distanceKm.toFixed(1)} km
+                        </span>
+                        <span className="hidden text-right text-[11px] font-semibold tabular-nums text-foreground sm:block">
+                          {m.avgSpeed.toFixed(1)}
+                        </span>
+                        <span className="hidden text-right text-[11px] tabular-nums text-muted-foreground sm:block">
+                          {m.avgHr ?? "—"}
+                        </span>
+                        <span
+                          className={cn(
+                            "text-right text-[11px] font-semibold tabular-nums",
+                            delta < 0 ? "text-hiking" : "text-[var(--brand-ink)]"
+                          )}
+                        >
+                          {delta < 0 ? "快" : "慢"} {formatSplitTime(Math.abs(delta))}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           ) : (
             <p className="rounded-2xl bg-secondary/60 px-4 py-6 text-center text-[11.5px] text-muted-foreground">
               还没有同路线的其他记录（起点 ≤600m、距离误差 ±15%、同运动类型）
@@ -426,10 +432,10 @@ export default async function TrackPage({
                   幽灵 {ghost.startedAt.slice(5, 10)} · {formatNumber(ghost.distanceKm, 1)} km
                 </span>
               </div>
-              <ul className="flex flex-col gap-1">
+              <ul className="flex max-w-[880px] flex-col gap-1">
                 {compare.slice(0, 10).map((mark) => {
                   const delta = mark.deltaSec ?? 0;
-                  const width = Math.min(50, (Math.abs(delta) / 120) * 50);
+                  const width = Math.min(50, (Math.abs(delta) / 300) * 50);
                   return (
                     <li
                       key={mark.km}
