@@ -4,7 +4,7 @@ import { ACTIVITIES_TAG } from "@/lib/db";
 import { getD1 } from "@/lib/db/raw";
 import type { D1Database } from "@/lib/db/d1";
 import { resolveLocation } from "@/lib/geo/regions";
-import { haversineKm } from "@/lib/map/geo";
+import { resampleTrack } from "@/lib/geo/similarity";
 import type { RouteRegion } from "@/lib/geo/regions";
 import {
   boundsOf,
@@ -113,43 +113,8 @@ function endTimeFromPoints(startedAt: string, points: TrackPoint[]): string | nu
   return new Date(startMs + span * 1000).toISOString();
 }
 
-/**
- * 同一条路线归组：起点 ≤600m、距离 ±15%、同运动类型，命中就继承已有分组 id。
- * 只查轻量列（起点 + 距离），不涉及任何轨迹几何，成本可以忽略。
- */
-async function resolveRouteGroup(
-  db: D1Database,
-  sport: string,
-  distanceKm: number,
-  points: TrackPoint[]
-): Promise<string> {
-  const newId = () => `g${Math.random().toString(36).slice(2, 10)}`;
-  const start = points[0];
-  if (!start) return newId();
-
-  const { results } = await db
-    .prepare(
-      `SELECT route_group, distance_km, start_lat, start_lon
-         FROM activities
-        WHERE route_group IS NOT NULL AND start_lat IS NOT NULL AND sport = ?`
-    )
-    .bind(sport)
-    .all<{
-      route_group: string;
-      distance_km: number;
-      start_lat: number;
-      start_lon: number;
-    }>();
-
-  let best: { group: string; km: number } | null = null;
-  for (const row of results) {
-    const delta = Math.abs(row.distance_km - distanceKm) / Math.max(1, distanceKm);
-    if (delta > 0.15) continue;
-    const km = haversineKm(start[0], start[1], row.start_lat, row.start_lon);
-    if (km > 0.6) continue;
-    if (!best || km < best.km) best = { group: row.route_group, km };
-  }
-  return best?.group ?? newId();
+function newRouteGroupId(): string {
+  return `g${Math.random().toString(36).slice(2, 10)}`;
 }
 
 async function insertActivity(db: D1Database, input: InsertInput): Promise<string> {
@@ -165,8 +130,8 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
         avg_temp_c, min_temp_c, max_temp_c, avg_cadence, max_cadence, avg_power,
         max_power, calories, source, notes, gpx_creator, gpx_name, gpx_type,
         route_json, bounds_json, preview, region_json, route_group,
-        overview_json, point_count, start_lat, start_lon)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        overview_json, point_count, start_lat, start_lon, route_sig_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -209,7 +174,8 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
       JSON.stringify(input.overview ?? []),
       input.overview?.length ?? 0,
       input.overview?.[0]?.[0] ?? null,
-      input.overview?.[0]?.[1] ?? null
+      input.overview?.[0]?.[1] ?? null,
+      JSON.stringify(resampleTrack(input.points))
     )
     .run();
 
@@ -291,7 +257,8 @@ async function confirmImport(
       gpxName,
       gpxType,
       region: payload.region ?? null,
-      routeGroup: await resolveRouteGroup(db, sport, stats.distanceKm, points),
+      // 归组由用户在导入页决定：带 group 就并入，否则新建一个
+      routeGroup: payload.routeGroup ?? newRouteGroupId(),
     });
 
     await db

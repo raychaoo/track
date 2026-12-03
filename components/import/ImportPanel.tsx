@@ -106,6 +106,11 @@ export function ImportPanel() {
   const [dragging, setDragging] = useState(false);
   const [photoDragging, setPhotoDragging] = useState(false);
   const [done, setDone] = useState<DoneState | null>(null);
+  /** 导入前检测到的同路线（相似度 ≥95%），是否并入由用户决定 */
+  const [match, setMatch] = useState<{ group: string; count: number; similarity: number } | null>(
+    null
+  );
+  const [joinGroup, setJoinGroup] = useState(true);
 
   useEffect(() => {
     if (!photo) {
@@ -156,6 +161,28 @@ export function ImportPanel() {
         date: json.startedAt.slice(0, 10),
         notes: `手动导入：${json.fileName}，原始 ${json.rawPointCount} 个 GPS 轨迹点。`,
       });
+      // 解析完再算一次「像不像已有路线」；这一步也在 loading 里，避免用户以为卡住
+      try {
+        const matchRes = await fetch("/api/activities/match-group", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            sport: json.suggestedSport ?? "cycling",
+            distanceKm: json.stats.distanceKm,
+            points: json.points,
+          }),
+        });
+        const matchJson = (await matchRes.json()) as {
+          match: { group: string; count: number; similarity: number } | null;
+        };
+        if (ticket !== requestRef.current) return;
+        setMatch(matchJson.match ?? null);
+        setJoinGroup(Boolean(matchJson.match));
+      } catch {
+        setMatch(null);
+        setJoinGroup(false);
+      }
+      if (ticket !== requestRef.current) return;
       setPhase("ready");
     } catch {
       if (ticket !== requestRef.current) return;
@@ -222,6 +249,8 @@ export function ImportPanel() {
       region: describeRoute(preview.points),
       // 原始经纬度，不做抽稀：落库的几何要和源文件对得上
       overview: preview.points.map((point) => [point[0], point[1]] as [number, number]),
+      // 用户选择并入已有路线组时才带 group，否则服务端新建一组
+      routeGroup: match && joinGroup ? match.group : null,
       gpxCreator: preview.creator,
       gpxName: preview.title,
       gpxType: preview.gpxType,
@@ -585,6 +614,34 @@ export function ImportPanel() {
                   className={cn(INPUT, "h-auto min-h-[72px] resize-none py-2 leading-relaxed")}
                 />
               </Field>
+
+              {(phase === "parsing" || phase === "saving") && (
+                <div className="col-span-2 flex items-center gap-2 rounded-xl bg-secondary/60 px-3 py-2 text-[11.5px] font-medium">
+                  <span className="size-3 animate-spin rounded-full border-2 border-brand/30 border-t-brand" />
+                  {phase === "parsing" ? "解析 GPX、计算省市与路线相似度…" : "正在写入 D1…"}
+                </div>
+              )}
+
+              <div className="col-span-2">
+                {match ? (
+                  <label className="flex items-start gap-2 rounded-xl border border-border/70 bg-secondary/40 px-3 py-2 text-[11.5px] leading-relaxed">
+                    <input
+                      type="checkbox"
+                      checked={joinGroup}
+                      onChange={(e) => setJoinGroup(e.target.checked)}
+                      className="mt-0.5 size-3.5 accent-brand"
+                    />
+                    <span>
+                      检测到同一条路线（已有 {match.count} 条，相似度{" "}
+                      {(match.similarity * 100).toFixed(0)}%）——并入这一组
+                    </span>
+                  </label>
+                ) : preview ? (
+                  <p className="rounded-xl border border-dashed border-border/70 px-3 py-2 text-[11.5px] text-muted-foreground">
+                    没有找到相似度 ≥95% 的已有路线，将作为新的一组
+                  </p>
+                ) : null}
+              </div>
 
               <div className="col-span-2">
                 <div className="mb-1.5 flex items-center justify-between gap-3">

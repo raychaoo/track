@@ -39,6 +39,8 @@ export interface ImportPayload {
   region?: RouteRegion | null;
   /** 原始经纬度（与源数据一致，不抽稀），列表页地图用 */
   overview?: [number, number][];
+  /** 用户在导入页选择的路线组；null 表示新建一组 */
+  routeGroup?: string | null;
   gpxCreator?: string | null;
   gpxName?: string | null;
   gpxType?: string | null;
