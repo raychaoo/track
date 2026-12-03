@@ -11,8 +11,8 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 
-const THRESHOLD = 0.95;
-const TOLERANCE_KM = 0.15;
+const THRESHOLD = 0.9;
+const TOLERANCE_KM = 0.3;
 
 function haversineKm(a, b, c, d) {
   const R = 6371;
@@ -22,6 +22,22 @@ function haversineKm(a, b, c, d) {
   const h =
     Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a)) * Math.cos(toRad(c)) * Math.sin(dLon / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+function coverage(a, b) {
+  let hit = 0;
+  for (const p of a) {
+    let best = Infinity;
+    for (const q of b) {
+      const d = haversineKm(p[0], p[1], q[0], q[1]);
+      if (d < best) {
+        best = d;
+        if (best <= TOLERANCE_KM) break;
+      }
+    }
+    if (best <= TOLERANCE_KM) hit += 1;
+  }
+  return hit / a.length;
 }
 
 function similarity(a, b) {

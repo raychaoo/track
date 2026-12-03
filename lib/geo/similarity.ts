@@ -73,7 +73,7 @@ function coverage(
 export function trackSimilarity(
   a: readonly (readonly [number, number, ...unknown[]])[],
   b: readonly (readonly [number, number, ...unknown[]])[],
-  toleranceKm = 0.15
+  toleranceKm = 0.3
 ): number {
   const sa = resampleTrack(a);
   const sb = resampleTrack(b);
@@ -82,4 +82,4 @@ export function trackSimilarity(
 }
 
 /** 判定同一条路线的阈值 */
-export const SAME_ROUTE_THRESHOLD = 0.95;
+export const SAME_ROUTE_THRESHOLD = 0.9;
