@@ -147,6 +147,41 @@ export function ActivityPhotos({ slug, photos, admin, title }: Props) {
     </>
   );
 
+  // 没有照片时不展示「活动瞬间」卡片；站主仍保留一个紧凑的上传入口
+  if (items.length === 0) {
+    if (!admin) return null;
+    return (
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => inputRef.current?.click()}
+          disabled={uploading}
+          className="rounded-full border-dashed border-border/80 bg-card/70 text-[11.5px] font-semibold text-muted-foreground shadow-none hover:text-foreground"
+        >
+          {uploading ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : (
+            <Plus className="size-3.5" />
+          )}
+          添加活动照片
+        </Button>
+        {error ? <span className="text-[10.5px] text-destructive">{error}</span> : null}
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          multiple
+          onChange={(event) => {
+            void uploadFiles(event.target.files);
+            event.target.value = "";
+          }}
+          className="hidden"
+        />
+      </div>
+    );
+  }
+
   return (
     <section className="rounded-[28px] border border-border/80 bg-card px-[22px] py-4 shadow-[var(--shadow-card)] max-sm:rounded-[20px] max-sm:px-4">
       <header className="flex flex-wrap items-start justify-between gap-3">

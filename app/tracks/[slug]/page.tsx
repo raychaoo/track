@@ -336,14 +336,16 @@ export default async function TrackPage({
         />
       </div>
 
-      <div className="mt-3.5">
-        <ActivityPhotos
-          slug={activity.slug}
-          photos={activity.photos}
-          admin={admin}
-          title={activity.title}
-        />
-      </div>
+      {activity.photos.length > 0 || admin ? (
+        <div className="mt-3.5">
+          <ActivityPhotos
+            slug={activity.slug}
+            photos={activity.photos}
+            admin={admin}
+            title={activity.title}
+          />
+        </div>
+      ) : null}
 
       <div
         id="compare"
