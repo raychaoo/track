@@ -41,6 +41,12 @@ interface AMapMap {
   destroy: () => void;
 }
 
+interface PlaybackMarker {
+  setCenter: (center: [number, number]) => void;
+  show: () => void;
+  hide: () => void;
+}
+
 function lngLatPath(points: [number, number, ...unknown[]][]): [number, number][] {
   return points.map((p) => {
     const [lat, lon] = wgs84ToGcj02(p[0], p[1]);
@@ -61,6 +67,7 @@ export function AmapTrackMap({
   mapStyle = "standard",
   colorBy = "sport",
   playback = false,
+  playbackReset = 0,
   onPlayback,
 }: TrackMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -76,6 +83,9 @@ export function AmapTrackMap({
   const overviewBoundsRef = useRef<unknown>(null);
   const lastFocusRef = useRef<string | null>(null);
   const rafRef = useRef<number | null>(null);
+  const playbackMarkerRef = useRef<PlaybackMarker | null>(null);
+  const playbackProgressRef = useRef(0);
+  const lastResetRef = useRef(playbackReset);
   const focusSlugRef = useRef<string | null>(focusSlug);
   focusSlugRef.current = focusSlug;
 
@@ -273,20 +283,14 @@ export function AmapTrackMap({
         }
       }
 
-      /* ---------- 轨迹回放 ---------- */
-      if (playback && route && route.points.length > 2 && map) {
-        const points = route.points;
-        const totalSec = points.at(-1)?.[5] ?? 0;
-        const durationMs = 20000;
+      // 回放定位点：先建好并隐藏，播放 / 暂停只控制动画，不重建地图
+      playbackMarkerRef.current = null;
+      if (route && route.points.length > 2) {
         const CircleMarkerCtor = AMap.CircleMarker as new (
           opts: Record<string, unknown>
-        ) => {
-          setCenter: (center: [number, number]) => void;
-          setMap: (m: unknown) => void;
-        };
-
+        ) => PlaybackMarker;
         const marker = new CircleMarkerCtor({
-          center: toLngLat(points[0]),
+          center: toLngLat(route.points[0]),
           radius: 7,
           strokeColor: "#ffffff",
           strokeWeight: 2.5,
@@ -296,33 +300,8 @@ export function AmapTrackMap({
           bubble: false,
         });
         map.add(marker);
-
-        const started = performance.now();
-        const tick = () => {
-          if (disposed || !mapRef.current) return;
-          const t = Math.min(1, (performance.now() - started) / durationMs);
-          const targetSec = totalSec * t;
-
-          let idx = points.findIndex((p) => (p[5] ?? 0) >= targetSec);
-          if (idx < 0) idx = points.length - 1;
-
-          const p = points[idx];
-          marker.setCenter(toLngLat(p));
-
-          const prev = points[Math.max(0, idx - 1)];
-          const dt = (p[5] ?? 0) - (prev[5] ?? 0);
-          const dk = (p[4] ?? 0) - (prev[4] ?? 0);
-          onPlaybackRef.current?.({
-            km: p[4] ?? 0,
-            sec: p[5] ?? 0,
-            speedKmh: dt > 0 ? (dk / dt) * 3600 : 0,
-            progress: t,
-          });
-
-          if (t < 1) rafRef.current = requestAnimationFrame(tick);
-          else rafRef.current = null;
-        };
-        rafRef.current = requestAnimationFrame(tick);
+        marker.hide();
+        playbackMarkerRef.current = marker;
       }
 
       if (!disposed) setReady((value) => value + 1);
@@ -338,11 +317,12 @@ export function AmapTrackMap({
       baseWeightsRef.current.clear();
       halosRef.current.clear();
       highlightRef.current = [];
+      playbackMarkerRef.current = null;
       map?.destroy();
       mapRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [colorBy, playback]);
+  }, [colorBy]);
 
   /** 跟随站点主题切换官方底图主题（月光银 / 幻影黑） */
   useEffect(() => {
@@ -355,6 +335,79 @@ export function AmapTrackMap({
     });
     return () => observer.disconnect();
   }, []);
+
+  /**
+   * 回放动画：与地图初始化解耦。
+   * 暂停只是取消 rAF，进度留在 ref 里；再次播放从暂停点继续，不重建地图。
+   */
+  useEffect(() => {
+    const marker = playbackMarkerRef.current;
+    const points = route?.points;
+    if (!marker || !points || points.length < 3) return;
+
+    // 「重置回放」：回到起点并隐藏定位点
+    if (lastResetRef.current !== playbackReset) {
+      lastResetRef.current = playbackReset;
+      playbackProgressRef.current = 0;
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+      const [lat, lon] = wgs84ToGcj02(points[0][0], points[0][1]);
+      marker.setCenter([lon, lat]);
+      marker.hide();
+      return;
+    }
+
+    if (!playback) {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+      return;
+    }
+
+    marker.show();
+    const totalSec = points.at(-1)?.[5] ?? 0;
+    const durationMs = 20000;
+    // 减去已播放的进度：暂停后继续，而不是从头再来
+    const startedAt = performance.now() - playbackProgressRef.current * durationMs;
+
+    const tick = () => {
+      if (!mapRef.current) return;
+      const t = Math.min(1, (performance.now() - startedAt) / durationMs);
+      playbackProgressRef.current = t;
+      const targetSec = totalSec * t;
+
+      let idx = points.findIndex((p) => (p[5] ?? 0) >= targetSec);
+      if (idx < 0) idx = points.length - 1;
+
+      const p = points[idx];
+      const [lat, lon] = wgs84ToGcj02(p[0], p[1]);
+      marker.setCenter([lon, lat]);
+
+      const prev = points[Math.max(0, idx - 1)];
+      const dt = (p[5] ?? 0) - (prev[5] ?? 0);
+      const dk = (p[4] ?? 0) - (prev[4] ?? 0);
+      onPlaybackRef.current?.({
+        km: p[4] ?? 0,
+        sec: p[5] ?? 0,
+        speedKmh: dt > 0 ? (dk / dt) * 3600 : 0,
+        progress: t,
+      });
+
+      if (t < 1) {
+        rafRef.current = requestAnimationFrame(tick);
+      } else {
+        rafRef.current = null;
+        // 播完回到 0，下次点击播放重新开始
+        playbackProgressRef.current = 0;
+      }
+    };
+    rafRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playback, playbackReset, route, ready]);
 
   /** 描边样式 + 选中态：改颜色 / 线宽，不重建地图 */
   useEffect(() => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LatLngBounds, LayerGroup, Map as LeafletMap, Polyline, CircleMarker } from "leaflet";
 import { AMAP_TILE, wgs84ToGcj02 } from "@/lib/map/gcj02";
 import { focusBounds } from "@/lib/map/geo";
@@ -41,6 +41,7 @@ function LeafletTrackMap({
   mapStyle = "standard",
   colorBy = "sport",
   playback = false,
+  playbackReset = 0,
   onPlayback,
 }: TrackMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -67,6 +68,11 @@ function LeafletTrackMap({
   focusSlugRef.current = focusSlug;
   const lastFocusRef = useRef<string | null>(null);
   const rafRef = useRef<number | null>(null);
+  const playbackMarkerRef = useRef<CircleMarker | null>(null);
+  const playbackProgressRef = useRef(0);
+  const lastResetRef = useRef(playbackReset);
+  /** 地图和图层建好后 +1，让回放 / 描边 effect 在地图就绪后再跑 */
+  const [ready, setReady] = useState(0);
   // 回调放 ref，避免父组件重渲染时重建地图
   const onSelectRef = useRef(onSelect);
   const onPlaybackRef = useRef(onPlayback);
@@ -225,52 +231,22 @@ function LeafletTrackMap({
         }
       }
 
-      /* ---------- 轨迹回放 ---------- */
-      if (playback && route?.points.length > 2) {
-        const points = route.points;
-        const totalSec = points.at(-1)?.[5] ?? 0;
-        const durationMs = 20000; // 20 秒播完整条轨迹
-
-        const marker: CircleMarker = L.circleMarker(toLatLngs(route)[0], {
+      /* ---------- 回放定位点：先建好并隐藏，播放 / 暂停只控制动画 ---------- */
+      playbackMarkerRef.current = null;
+      if (route?.points.length > 2) {
+        const marker = L.circleMarker(toLatLngs(route)[0], {
           radius: 7,
           color: "#ffffff",
           weight: 2.5,
           fillColor: "#dd7454",
-          fillOpacity: 1,
+          opacity: 0,
+          fillOpacity: 0,
         }).addTo(map);
-
-        const started = performance.now();
-
-        const tick = () => {
-          if (disposed) return;
-          const t = Math.min(1, (performance.now() - started) / durationMs);
-          const targetSec = totalSec * t;
-
-          let idx = points.findIndex((p) => (p[5] ?? 0) >= targetSec);
-          if (idx < 0) idx = points.length - 1;
-
-          const p = points[idx];
-          const [lat, lon] = wgs84ToGcj02(p[0], p[1]);
-          marker.setLatLng([lat, lon]);
-
-          const prev = points[Math.max(0, idx - 1)];
-          const dt = (p[5] ?? 0) - (prev[5] ?? 0);
-          const dk = (p[4] ?? 0) - (prev[4] ?? 0);
-          onPlaybackRef.current?.({
-            km: p[4] ?? 0,
-            sec: p[5] ?? 0,
-            speedKmh: dt > 0 ? (dk / dt) * 3600 : 0,
-            progress: t,
-          });
-
-          if (t < 1) rafRef.current = requestAnimationFrame(tick);
-          else rafRef.current = null;
-        };
-
-        rafRef.current = requestAnimationFrame(tick);
+        playbackMarkerRef.current = marker;
       }
 
       setTimeout(() => map.invalidateSize(), 120);
+      setReady((value) => value + 1);
     })();
 
     return () => {
@@ -283,11 +259,82 @@ function LeafletTrackMap({
       sportRef.current.clear();
       highlightRef.current = null;
       haloRef.current = null;
+      playbackMarkerRef.current = null;
       mapRef.current?.remove();
       mapRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [colorBy, playback]);
+  }, [colorBy]);
+
+  /**
+   * 回放动画与地图初始化解耦：暂停只取消 rAF，进度留在 ref 里，
+   * 再次播放从暂停点继续，不会重建地图也不会闪一下。
+   */
+  useEffect(() => {
+    const marker = playbackMarkerRef.current;
+    const points = route?.points;
+    if (!marker || !points || points.length < 3) return;
+
+    if (lastResetRef.current !== playbackReset) {
+      lastResetRef.current = playbackReset;
+      playbackProgressRef.current = 0;
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+      const [lat, lon] = wgs84ToGcj02(points[0][0], points[0][1]);
+      marker.setLatLng([lat, lon]);
+      marker.setStyle({ opacity: 0, fillOpacity: 0 });
+      return;
+    }
+
+    if (!playback) {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+      return;
+    }
+
+    marker.setStyle({ opacity: 1, fillOpacity: 1 });
+    const totalSec = points.at(-1)?.[5] ?? 0;
+    const durationMs = 20000;
+    const startedAt = performance.now() - playbackProgressRef.current * durationMs;
+
+    const tick = () => {
+      if (!mapRef.current) return;
+      const t = Math.min(1, (performance.now() - startedAt) / durationMs);
+      playbackProgressRef.current = t;
+      const targetSec = totalSec * t;
+
+      let idx = points.findIndex((p) => (p[5] ?? 0) >= targetSec);
+      if (idx < 0) idx = points.length - 1;
+
+      const p = points[idx];
+      const [lat, lon] = wgs84ToGcj02(p[0], p[1]);
+      marker.setLatLng([lat, lon]);
+
+      const prev = points[Math.max(0, idx - 1)];
+      const dt = (p[5] ?? 0) - (prev[5] ?? 0);
+      const dk = (p[4] ?? 0) - (prev[4] ?? 0);
+      onPlaybackRef.current?.({
+        km: p[4] ?? 0,
+        sec: p[5] ?? 0,
+        speedKmh: dt > 0 ? (dk / dt) * 3600 : 0,
+        progress: t,
+      });
+
+      if (t < 1) {
+        rafRef.current = requestAnimationFrame(tick);
+      } else {
+        rafRef.current = null;
+        playbackProgressRef.current = 0;
+      }
+    };
+    rafRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playback, playbackReset, route, ready]);
 
   /**
    * 描边样式 + 选中态：只改颜色 / 线宽，不重建地图。

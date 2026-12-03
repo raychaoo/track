@@ -23,22 +23,35 @@ export function TrackMapPanel({ route, ghost = null, zoomControls }: Props) {
   const [mode, setMode] = useState<ColorMode>("ele");
   const [playing, setPlaying] = useState(false);
   const [state, setState] = useState<PlaybackState | null>(null);
+  const [resetNonce, setResetNonce] = useState(0);
   const fillRef = useRef<HTMLSpanElement>(null);
+  const lastPushRef = useRef(0);
 
-  // 进度条直接写 DOM：回放时每帧都会回调，走 React 状态 + CSS transition 容易掉帧或停在旧值
+  // 进度条直接写 DOM；读数状态节流到 ~12fps，避免每帧重渲染整块地图
   const onPlayback = useCallback((next: PlaybackState | null) => {
     const fill = fillRef.current;
     if (fill) {
       const progress = Math.min(1, Math.max(0, next?.progress ?? 0));
       fill.style.transform = `scaleX(${progress})`;
     }
-    setState(next);
+    const now = performance.now();
+    if (!next || now - lastPushRef.current > 80) {
+      lastPushRef.current = now;
+      setState(next);
+    }
+    if (next && next.progress >= 1) setPlaying(false);
   }, []);
 
   const resetPlayback = () => {
     setPlaying(false);
     onPlayback(null);
+    setResetNonce((value) => value + 1);
   };
+
+  const mapRoutes = useMemo(
+    () => (ghost ? [route, ghost.route] : [route]),
+    [route, ghost]
+  );
 
   const range = useMemo(() => rangeOf(valueSeries(route.points, mode)), [route.points, mode]);
   const stops = mode === "hr" ? HR_STOPS : mode === "speed" ? SPEED_STOPS : ELE_STOPS;
@@ -65,13 +78,14 @@ export function TrackMapPanel({ route, ghost = null, zoomControls }: Props) {
   return (
     <div className="relative h-full w-full">
       <TrackMap
-        routes={ghost ? [route, ghost.route] : [route]}
+        routes={mapRoutes}
         variant={ghost ? "multi" : "single"}
         activeSlug={route.slug}
         ghostSlug={ghost?.route.slug ?? null}
-        // 回放时用单色，免得切到渐变时重建地图丢掉动画
-        colorBy={playing ? "sport" : mode}
+        // 回放不再强制单色，暂停 / 继续不会因为切换着色而重建地图
+        colorBy={mode}
         playback={playing}
+        playbackReset={resetNonce}
         onPlayback={onPlayback}
         zoomControls={zoomControls}
       />

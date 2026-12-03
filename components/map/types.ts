@@ -34,5 +34,7 @@ export interface TrackMapProps {
   /** sport：按运动类型单色；ele / hr / speed：按数值渐变 */
   colorBy?: ColorMode;
   playback?: boolean;
+  /** 每次点击「重置回放」递增，地图把进度归零并隐藏定位点 */
+  playbackReset?: number;
   onPlayback?: (state: PlaybackState | null) => void;
 }

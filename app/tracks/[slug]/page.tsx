@@ -345,13 +345,20 @@ export default async function TrackPage({
         />
       </div>
 
-      <div id="compare" className="mt-3.5 grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] items-stretch gap-3.5 max-lg:grid-cols-1">
+      <div
+        id="compare"
+        className={cn(
+          "mt-3.5 grid items-stretch gap-3.5",
+          matches.length ? "grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] max-lg:grid-cols-1" : "grid-cols-1"
+        )}
+      >
         <section className="flex h-full flex-col rounded-[28px] border border-border/80 bg-card px-[22px] py-4 shadow-[var(--shadow-card)]">
           <h2 className="text-[15px] font-semibold tracking-[-0.01em]">分段明细</h2>
           <p className="mb-3 text-[11px] text-muted-foreground">按整公里切分，条形长度 = 该段速度</p>
           <SplitsTable splits={splits} />
         </section>
 
+        {matches.length ? (
         <section className="flex h-full flex-col rounded-[28px] border border-border/80 bg-card px-[22px] py-4 shadow-[var(--shadow-card)]">
           <div className="flex items-baseline justify-between">
             <h2 className="text-[15px] font-semibold tracking-[-0.01em]">同路线对比</h2>
@@ -448,6 +455,7 @@ export default async function TrackPage({
             </div>
           ) : null}
         </section>
+        ) : null}
       </div>
 
       <Comments term={activity.slug} />
