@@ -1,4 +1,6 @@
+import { revalidateTag } from "next/cache";
 import { guardAdmin } from "@/lib/auth/guard";
+import { ACTIVITIES_TAG } from "@/lib/db";
 import { getD1 } from "@/lib/db/raw";
 import { isAllowedImage } from "@/lib/photos/allowed";
 import { saveActivityPhoto } from "@/lib/photos/store";
@@ -45,17 +47,19 @@ export async function POST(request: Request, { params }: { params: Params }) {
     if (!result.saved) {
       return Response.json({ error: result.message ?? "图片保存失败" }, { status: 503 });
     }
+    revalidateTag(ACTIVITIES_TAG, "max");
     return Response.json({ ok: true, photo: result.photo });
   }
-
   if (process.env.NODE_ENV === "production") {
     return Response.json({ error: "当前没有 D1 / R2 绑定" }, { status: 503 });
   }
 
+  // 本地开发态没有 D1/R2，写完后同样让缓存失效
   const { addLocalPhoto } = await import("@/lib/db/local-write");
   const result = await addLocalPhoto(slug, photo);
   if (!result.ok) {
     return Response.json({ error: result.message ?? "图片保存失败" }, { status: 400 });
   }
+  revalidateTag(ACTIVITIES_TAG, "max");
   return Response.json({ ok: true });
 }

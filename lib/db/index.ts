@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import type { ActivityStore } from "./store";
 import { createD1Store, type D1Database } from "./d1";
 
@@ -22,14 +23,6 @@ async function resolveD1(): Promise<D1Database | null> {
   }
 }
 
-/**
- * 同一个请求里 layout 和 page 都会要一遍摘要 / 轨迹列表（layout 拿年份、page 拿统计），
- * 用 React cache 合并成一次 D1 查询，省掉一半往返。
- */
-export const listSummariesCached = cache(async () => (await getStore()).listSummaries());
-
-export const listRoutesCached = cache(async () => (await getStore()).listRoutes());
-
 export async function getStore(): Promise<ActivityStore> {
   if (cached) return cached;
   const db = await resolveD1();
@@ -41,3 +34,33 @@ export async function getStore(): Promise<ActivityStore> {
   }
   return cached;
 }
+
+/** 活动数据统一用的缓存标签：导入 / 编辑 / 图片变更后 revalidateTag 立即失效 */
+export const ACTIVITIES_TAG = "activities";
+
+/**
+ * 兜底过期时间。数据只在导入 / 编辑时变化，写入路径都会 revalidateTag，
+ * 所以这里放长一些让命中率起来（60s 时一半请求会回源，反而比缓存前更慢）。
+ */
+const REVALIDATE_SECONDS = 3600;
+
+/**
+ * React cache 负责「同一请求内只算一次」，unstable_cache 负责「跨请求命中 R2 增量缓存」。
+ *
+ * 页面本身是 force-dynamic（都读 searchParams 做筛选，ISR 没法整页缓存），
+ * 所以把成本最高的两次 D1 读取（摘要 82 行、轨迹含 route_json 约 2.6MB）
+ * 挪到 R2 里：命中时不再打库、也不再由 D1 序列化那几个 MB 的 JSON。
+ */
+export const listSummariesCached = cache(
+  unstable_cache(async () => (await getStore()).listSummaries(), ["activities-summaries"], {
+    tags: [ACTIVITIES_TAG],
+    revalidate: REVALIDATE_SECONDS,
+  })
+);
+
+export const listRoutesCached = cache(
+  unstable_cache(async () => (await getStore()).listRoutes(), ["activities-routes"], {
+    tags: [ACTIVITIES_TAG],
+    revalidate: REVALIDATE_SECONDS,
+  })
+);

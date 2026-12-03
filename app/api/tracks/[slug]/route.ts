@@ -1,4 +1,6 @@
+import { revalidateTag } from "next/cache";
 import { guardAdmin } from "@/lib/auth/guard";
+import { ACTIVITIES_TAG } from "@/lib/db";
 import { getD1 } from "@/lib/db/raw";
 
 export async function PATCH(
@@ -44,5 +46,7 @@ export async function PATCH(
     .bind(...values, slug)
     .run();
 
+  // 标题 / 备注 / 地点都在列表与详情里出现，改完立刻让缓存失效
+  revalidateTag(ACTIVITIES_TAG, "max");
   return Response.json({ ok: true });
 }

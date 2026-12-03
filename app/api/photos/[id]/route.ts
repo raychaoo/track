@@ -1,4 +1,6 @@
+import { revalidateTag } from "next/cache";
 import { guardAdmin } from "@/lib/auth/guard";
+import { ACTIVITIES_TAG } from "@/lib/db";
 import { getD1, getR2 } from "@/lib/db/raw";
 import { removeActivityPhoto } from "@/lib/photos/store";
 
@@ -63,6 +65,7 @@ export async function DELETE(
   if (db) {
     const ok = await removeActivityPhoto(db, id);
     if (!ok) return Response.json({ error: "图片不存在" }, { status: 404 });
+    revalidateTag(ACTIVITIES_TAG, "max");
     return Response.json({ ok: true });
   }
 
@@ -73,5 +76,6 @@ export async function DELETE(
   const { deleteLocalPhoto } = await import("@/lib/db/local-write");
   const ok = await deleteLocalPhoto(id);
   if (!ok) return Response.json({ error: "图片不存在" }, { status: 404 });
+  revalidateTag(ACTIVITIES_TAG, "max");
   return Response.json({ ok: true });
 }

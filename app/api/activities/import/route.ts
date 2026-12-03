@@ -1,4 +1,6 @@
+import { revalidateTag } from "next/cache";
 import { guardAdmin } from "@/lib/auth/guard";
+import { ACTIVITIES_TAG } from "@/lib/db";
 import { getD1 } from "@/lib/db/raw";
 import type { D1Database } from "@/lib/db/d1";
 import { resolveLocation } from "@/lib/geo/regions";
@@ -18,6 +20,12 @@ export const runtime = "nodejs";
 
 const SPORTS: Sport[] = ["cycling", "hiking", "other"];
 const MAX_BYTES = 25 * 1024 * 1024;
+
+/** 写库成功后立刻让增量缓存失效，不用等 60s 兜底过期 */
+function done(response: Response): Response {
+  if (response.ok) revalidateTag(ACTIVITIES_TAG, "max");
+  return response;
+}
 
 interface InsertInput {
   title: string;
@@ -387,10 +395,10 @@ export async function POST(request: Request) {
         return Response.json({ error: "payload 不是合法 JSON" }, { status: 400 });
       }
       const photo = form.get("photo");
-      return confirmImport(db, payload, photo instanceof File ? photo : null);
+      return done(await confirmImport(db, payload, photo instanceof File ? photo : null));
     }
 
-    return legacyBatch(db, form);
+    return done(await legacyBatch(db, form));
   }
 
   let payload: ImportPayload;
@@ -399,5 +407,5 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "请求不是合法 JSON" }, { status: 400 });
   }
-  return confirmImport(db, payload, null);
+  return done(await confirmImport(db, payload, null));
 }
