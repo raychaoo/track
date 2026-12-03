@@ -3,7 +3,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CheckCircle2, ImagePlus, Loader2, MapPin, Upload, X } from "lucide-react";
+import {
+  CheckCircle2,
+  Cpu,
+  Database,
+  FileDown,
+  ImagePlus,
+  Loader2,
+  MapPin,
+  Upload,
+  X,
+} from "lucide-react";
 import { TrackMap } from "@/components/map/TrackMap";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { GpxStats } from "@/lib/gpx/parse";
+import { buildGpxPreview } from "@/lib/gpx/preview";
 import { formatTime } from "@/lib/format";
 import { describeRoute } from "@/lib/geo/regions";
 import type { GpxPreview, ImportConfirmResult } from "@/lib/import/types";
@@ -30,18 +41,21 @@ const SPORTS: { value: Sport; label: string }[] = [
 const STEPS = [
   {
     no: "01",
+    icon: FileDown,
     title: "从 Strava 导出",
     desc: "活动页右侧菜单 → Export GPX，下载原始轨迹。",
   },
   {
     no: "02",
+    icon: Cpu,
     title: "本地解析与校验",
     desc: "即时计算里程、累计爬升、均速极速与心率区间。",
   },
   {
     no: "03",
+    icon: Database,
     title: "写入记录",
-    desc: "正式写入 Cloudflare D1 / R2，并按年度汇总。",
+    desc: "写入 D1 / R2，同时留存原始 GPX 供原样导出。",
   },
 ];
 
@@ -61,6 +75,7 @@ interface DoneState {
   slug: string;
   stats: GpxStats;
   photo: { saved: boolean; message?: string };
+  gpxSource?: boolean;
 }
 
 function emptyForm(): FormState {
@@ -89,6 +104,16 @@ function formatCount(value: number): string {
   return value.toLocaleString("en-US");
 }
 
+/**
+ * 导入面板：三段式
+ * 1) 上传条（整行、紧凑）；
+ * 2) 两栏等高卡片——左边轨迹与解析结果，右边可编辑信息；
+ * 3) 三步流程条（整行）。
+ *
+ * 旧版是「上传 + 三步说明」一栏、「预览 + 表单 + 提交」一栏，
+ * 两栏内容量差太多，高度永远一高一矮；现在按「预览 / 编辑」重新分组，
+ * 两个主卡片共享同一条基线，结束时各自用 mt-auto 收口。
+ */
 export function ImportPanel() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -140,17 +165,20 @@ export function ImportPanel() {
     setDone(null);
 
     try {
-      const body = new FormData();
-      body.set("file", nextFile);
-      const res = await fetch("/api/activities/preview", { method: "POST", body });
-      const json = (await res.json()) as GpxPreview & { error?: string };
+      const xml = await nextFile.text();
+      if (ticket !== requestRef.current) return;
+      // 让「解析中」先画出来，再做同步解析（大文件解析是阻塞的）
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       if (ticket !== requestRef.current) return;
 
-      if (!res.ok) {
-        setError(json.error ?? "解析失败，请检查 GPX 文件");
+      // 解析在浏览器里完成：Worker 不再为一次导入跑 XML 解析（免费套餐 10ms CPU）
+      const result = buildGpxPreview(xml, nextFile.name);
+      if (!result.ok) {
+        setError(result.error);
         setPhase(preview ? "ready" : "idle");
         return;
       }
+      const json = result.preview;
 
       setFile(nextFile);
       setPreview(json);
@@ -161,7 +189,7 @@ export function ImportPanel() {
         date: json.startedAt.slice(0, 10),
         notes: `手动导入：${json.fileName}，原始 ${json.rawPointCount} 个 GPS 轨迹点。`,
       });
-      // 解析完再算一次「像不像已有路线」；这一步也在 loading 里，避免用户以为卡住
+      // 相似路线匹配仍走服务端：签名在库里，客户端只传 96 点特征
       try {
         const matchRes = await fetch("/api/activities/match-group", {
           method: "POST",
@@ -186,7 +214,7 @@ export function ImportPanel() {
       setPhase("ready");
     } catch {
       if (ticket !== requestRef.current) return;
-      setError("解析请求失败，请重试");
+      setError("读取文件失败，请重试");
       setPhase(preview ? "ready" : "idle");
     }
   }
@@ -204,9 +232,7 @@ export function ImportPanel() {
       const res = await fetch(SAMPLE_FILE.url, { cache: "no-store" });
       if (!res.ok) throw new Error("missing sample");
       const blob = await res.blob();
-      await parseFile(
-        new File([blob], SAMPLE_FILE.name, { type: "application/gpx+xml" })
-      );
+      await parseFile(new File([blob], SAMPLE_FILE.name, { type: "application/gpx+xml" }));
     } catch {
       setError("示例文件加载失败，请稍后重试");
     }
@@ -259,6 +285,8 @@ export function ImportPanel() {
     const body = new FormData();
     body.set("payload", JSON.stringify(payload));
     if (photo) body.set("photo", photo);
+    // 原始文件一起上传，服务端落到 R2：以后「导出 GPX」直接返回这份，逐字节一致
+    if (file) body.set("source", file);
 
     try {
       const res = await fetch("/api/activities/import", { method: "POST", body });
@@ -268,7 +296,12 @@ export function ImportPanel() {
         setPhase("ready");
         return;
       }
-      setDone({ slug: json.slug, stats: json.stats, photo: json.photo });
+      setDone({
+        slug: json.slug,
+        stats: json.stats,
+        photo: json.photo,
+        gpxSource: json.gpxSource,
+      });
       setPhase("done");
       router.refresh();
     } catch {
@@ -292,6 +325,8 @@ export function ImportPanel() {
   }
 
   const stats = preview?.stats;
+  const busy = phase === "parsing" || phase === "saving";
+
   const statusText =
     phase === "done"
       ? "已写入 Track，年度统计已更新"
@@ -300,7 +335,7 @@ export function ImportPanel() {
         : phase === "saving"
           ? "正在写入 D1…"
           : preview
-            ? "解析成功，可编辑名称、描述与图片后写入 Track"
+            ? "解析成功，可编辑右侧信息后写入"
             : "拖入 GPX 后会在这里校验并预览";
 
   const badge =
@@ -357,53 +392,67 @@ export function ImportPanel() {
   }
 
   return (
-    <div className="grid grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)] items-start gap-4 max-lg:grid-cols-1">
-      {/* 左：上传 + 流程说明 */}
-      <section className="rounded-[26px] border border-border/80 bg-card p-[18px] shadow-[var(--shadow-card)] max-sm:rounded-[20px] max-sm:p-3.5">
+    <div className="flex flex-col gap-4">
+      {/* 1 · 上传条：整行，不再挤在左栏里撑高卡片 */}
+      <section
+        aria-label="上传 GPX"
+        className="rounded-[24px] border border-border/80 bg-card p-3.5 shadow-[var(--shadow-card)] max-sm:rounded-[20px] max-sm:p-3"
+      >
         <div
-          onDragOver={(e) => {
-            e.preventDefault();
+          onDragOver={(event) => {
+            event.preventDefault();
             setDragging(true);
           }}
-          onDragLeave={(e) => {
-            if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+          onDragLeave={(event) => {
+            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
             setDragging(false);
           }}
-          onDrop={(e) => {
-            e.preventDefault();
+          onDrop={(event) => {
+            event.preventDefault();
             setDragging(false);
-            pickGpx(e.dataTransfer.files);
+            pickGpx(event.dataTransfer.files);
           }}
           className={cn(
-            "rounded-[18px] border border-dashed px-6 py-9 text-center transition-colors max-sm:px-4",
+            "flex items-center gap-4 rounded-[18px] border border-dashed px-4 py-3.5 transition-colors max-sm:flex-col max-sm:items-stretch max-sm:gap-3",
             dragging
               ? "border-brand/70 bg-brand-soft/40"
               : "border-[color-mix(in_srgb,var(--brand)_28%,transparent)] bg-secondary/25"
           )}
         >
-          <span className="mx-auto grid size-16 place-items-center rounded-full bg-[var(--brand-soft)] text-brand-ink shadow-[0_0_0_9px_rgba(221,116,84,0.05)]">
+          <span className="grid size-12 flex-none place-items-center rounded-full bg-[var(--brand-soft)] text-brand-ink shadow-[0_0_0_8px_rgba(221,116,84,0.05)] max-sm:size-10">
             {phase === "parsing" ? (
-              <Loader2 className="size-6 animate-spin" aria-hidden="true" />
+              <Loader2 className="size-5 animate-spin" aria-hidden="true" />
             ) : (
-              <Upload className="size-6" strokeWidth={1.7} aria-hidden="true" />
+              <Upload className="size-5" strokeWidth={1.7} aria-hidden="true" />
             )}
           </span>
 
-          <p className="mt-5 text-[13px] font-semibold">把 .gpx 文件拖到这里</p>
-          <p className="mx-auto mt-1.5 max-w-[350px] text-[10.5px] leading-relaxed text-muted-foreground">
-            支持 GPX1.1：解析 trkpt / ele / time，以及 Garmin / Strava 的 gpxtpx:hr
-            心率扩展。
-          </p>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-semibold">把 .gpx 文件拖到这里</p>
+            <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted-foreground">
+              支持 GPX 1.1 的 trkpt / ele / time，以及 Garmin & Strava 的 gpxtpx 心率、踏频、温度扩展。
+            </p>
+            {file ? (
+              <p className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-card px-2.5 py-1 text-[10px] text-muted-foreground shadow-[var(--shadow-soft)]">
+                <span className="truncate">{file.name}</span>
+                <span className="flex-none text-muted-foreground/70">
+                  {preview
+                    ? `${formatCount(preview.rawPointCount)} 原始点`
+                    : `${Math.max(0, Math.round(file.size / 1024))} KB`}
+                </span>
+              </p>
+            ) : null}
+          </div>
 
           <input
             ref={fileInputRef}
             type="file"
             accept=".gpx,application/gpx+xml"
-            onChange={(e) => pickGpx(e.target.files)}
+            onChange={(event) => pickGpx(event.target.files)}
             className="hidden"
           />
 
-          <div className="mt-4 flex items-center justify-center gap-2.5">
+          <div className="flex flex-none items-center gap-2 max-sm:justify-end">
             <Button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -421,340 +470,378 @@ export function ImportPanel() {
               载入示例
             </Button>
           </div>
-
-          {file ? (
-            <p className="mt-3 truncate text-[10px] text-muted-foreground">
-              {file.name}
-              {preview
-                ? ` · ${formatCount(preview.rawPointCount)} 个原始点`
-                : ` · ${Math.max(0, Math.round(file.size / 1024))} KB`}
-            </p>
-          ) : null}
         </div>
-
-        <ol className="mt-3 px-1">
-          {STEPS.map((step, index) => (
-            <li
-              key={step.no}
-              className={cn(
-                "grid grid-cols-[26px_minmax(0,1fr)] gap-3 py-3",
-                index > 0 && "border-t border-border/50"
-              )}
-            >
-              <span className="mt-0.5 grid size-[22px] place-items-center rounded-full border border-border/80 bg-secondary/30 text-[9px] font-semibold text-muted-foreground">
-                {step.no}
-              </span>
-              <div>
-                <p className="text-[11.5px] font-semibold">{step.title}</p>
-                <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted-foreground">
-                  {step.desc}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ol>
       </section>
 
-      {/* 右：预览 + 可编辑元数据 */}
-      <section className="rounded-[26px] border border-border/80 bg-card p-[18px] shadow-[var(--shadow-card)] max-sm:rounded-[20px] max-sm:p-4">
-        <header className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-[14.5px] font-semibold tracking-[-0.01em]">解析预览</h2>
-            <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted-foreground">
-              {statusText}
-            </p>
-          </div>
-          <span className="flex-none rounded-full border border-border/70 bg-secondary/50 px-2.5 py-1 text-[9.5px] font-semibold whitespace-nowrap text-muted-foreground">
-            {badge}
-          </span>
-        </header>
-
-        {error ? (
-          <p className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-[11px] text-destructive">
-            {error}
-          </p>
-        ) : null}
-        {note ? (
-          <p className="mt-3 rounded-lg bg-brand-soft/60 px-3 py-2 text-[11px] text-brand-ink">
-            {note}
-          </p>
-        ) : null}
-
-        {phase === "done" && done ? (
-          <div className="flex min-h-[440px] flex-col items-center justify-center px-4 text-center">
-            <span className="grid size-14 place-items-center rounded-full bg-hiking/15 text-hiking">
-              <CheckCircle2 className="size-7" strokeWidth={1.8} aria-hidden="true" />
+      {/* 2 · 两栏等高：左 = 解析结果，右 = 可编辑信息 */}
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.04fr)] items-stretch gap-4 max-lg:grid-cols-1">
+        {/* 左：解析结果 */}
+        <section className="flex h-full flex-col rounded-[26px] border border-border/80 bg-card p-[18px] shadow-[var(--shadow-card)] max-sm:rounded-[20px] max-sm:p-4">
+          <header className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-[14.5px] font-semibold tracking-[-0.01em]">解析预览</h2>
+              <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted-foreground">
+                {statusText}
+              </p>
+            </div>
+            <span className="flex-none rounded-full border border-border/70 bg-secondary/50 px-2.5 py-1 text-[9.5px] font-semibold whitespace-nowrap text-muted-foreground">
+              {badge}
             </span>
-            <h3 className="mt-4 text-[17px] font-semibold tracking-[-0.01em]">已写入 Track</h3>
-            <p className="mt-1.5 max-w-[330px] text-[11.5px] leading-relaxed text-muted-foreground">
-              {done.stats.distanceKm.toFixed(2)} km · 爬升{" "}
-              {Math.round(done.stats.elevationGainM)} m
-              {done.photo.saved ? " · 图片已保存到 R2" : ""}
+          </header>
+
+          {error ? (
+            <p className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-[11px] text-destructive">
+              {error}
             </p>
-            {done.photo.message ? (
-              <p className="mt-1.5 text-[10.5px] text-brand-ink">{done.photo.message}</p>
-            ) : null}
-            <div className="mt-5 flex flex-wrap justify-center gap-2">
-              <Button asChild className="rounded-full">
-                <Link href={`/tracks/${done.slug}`}>查看活动</Link>
-              </Button>
-              <Button type="button" variant="outline" className="rounded-full" onClick={reset}>
-                继续导入
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="relative mt-3.5 h-[134px] overflow-hidden rounded-xl border border-border/70 bg-surface-2">
-              {preview ? (
-                <TrackMap
-                  key={`${preview.fileName}-${form.sport}`}
-                  routes={[
-                    {
-                      slug: "import-preview",
-                      sport: form.sport,
-                      title: form.title,
-                      points: preview.points,
-                    },
-                  ]}
-                  variant="single"
-                />
-              ) : (
-                <div className="grid h-full place-items-center">
-                  <div className="text-center">
-                    <MapPin
-                      className="mx-auto size-5 text-muted-foreground/55"
-                      strokeWidth={1.7}
-                      aria-hidden="true"
-                    />
-                    <p className="mt-1.5 text-[10.5px] text-muted-foreground">轨迹地图预览</p>
-                  </div>
+          ) : null}
+          {note ? (
+            <p className="mt-3 rounded-lg bg-brand-soft/60 px-3 py-2 text-[11px] text-brand-ink">
+              {note}
+            </p>
+          ) : null}
+
+          <div className="relative mt-3.5 h-[268px] overflow-hidden rounded-2xl border border-border/70 bg-surface-2 max-sm:h-[210px]">
+            {preview ? (
+              <TrackMap
+                key={`${preview.fileName}-${form.sport}`}
+                routes={[
+                  {
+                    slug: "import-preview",
+                    sport: form.sport,
+                    title: form.title,
+                    points: preview.points,
+                  },
+                ]}
+                variant="single"
+              />
+            ) : (
+              <div className="grid h-full place-items-center">
+                <div className="text-center">
+                  <MapPin
+                    className="mx-auto size-5 text-muted-foreground/55"
+                    strokeWidth={1.7}
+                    aria-hidden="true"
+                  />
+                  <p className="mt-1.5 text-[10.5px] text-muted-foreground">轨迹地图预览</p>
                 </div>
-              )}
-
-              {phase === "parsing" ? (
-                <div className="absolute inset-0 z-10 grid place-items-center bg-card/55 backdrop-blur-[1px]">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">
-                    <Loader2 className="size-3 animate-spin" />
-                    解析轨迹
-                  </span>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="mt-3.5 grid grid-cols-2 gap-x-3.5 gap-y-3">
-              <Field label="活动名称">
-                <input
-                  value={form.title}
-                  onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                  disabled={!preview}
-                  placeholder="解析后自动填入"
-                  maxLength={120}
-                  className={INPUT}
-                />
-              </Field>
-
-              <Field label="运动类型">
-                <Select
-                  value={form.sport}
-                  onValueChange={(value) =>
-                    setForm((f) => ({ ...f, sport: value as Sport }))
-                  }
-                  disabled={!preview}
-                >
-                  <SelectTrigger className="h-[34px] w-full rounded-[10px] border-transparent bg-secondary/60 px-3 text-[12.5px] shadow-none focus:ring-2 focus:ring-ring/30 disabled:opacity-60">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl">
-                    {SPORTS.map((sport) => (
-                      <SelectItem
-                        key={sport.value}
-                        value={sport.value}
-                        className="rounded-lg text-[12.5px]"
-                      >
-                        {sport.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-
-              <Field label="活动地点">
-                <input
-                  value={form.location}
-                  onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
-                  disabled={!preview}
-                  placeholder="例如 东莞 · 松山湖"
-                  maxLength={120}
-                  className={INPUT}
-                />
-              </Field>
-
-              <Field label="活动日期">
-                <input
-                  type="date"
-                  value={form.date}
-                  onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-                  disabled={!preview}
-                  className={cn(
-                    INPUT,
-                    "[&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-55"
-                  )}
-                />
-              </Field>
-
-              <Field label="活动描述" className="col-span-2">
-                <textarea
-                  value={form.notes}
-                  onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-                  disabled={!preview}
-                  rows={3}
-                  maxLength={2000}
-                  placeholder="记录天气、路线、补给或身体感受"
-                  className={cn(INPUT, "h-auto min-h-[72px] resize-none py-2 leading-relaxed")}
-                />
-              </Field>
-
-              {(phase === "parsing" || phase === "saving") && (
-                <div className="col-span-2 flex items-center gap-2 rounded-xl bg-secondary/60 px-3 py-2 text-[11.5px] font-medium">
-                  <span className="size-3 animate-spin rounded-full border-2 border-brand/30 border-t-brand" />
-                  {phase === "parsing" ? "解析 GPX、计算省市与路线相似度…" : "正在写入 D1…"}
-                </div>
-              )}
-
-              <div className="col-span-2">
-                {match ? (
-                  <label className="flex items-start gap-2 rounded-xl border border-border/70 bg-secondary/40 px-3 py-2 text-[11.5px] leading-relaxed">
-                    <input
-                      type="checkbox"
-                      checked={joinGroup}
-                      onChange={(e) => setJoinGroup(e.target.checked)}
-                      className="mt-0.5 size-3.5 accent-brand"
-                    />
-                    <span>
-                      检测到同一条路线（已有 {match.count} 条，相似度{" "}
-                      {(match.similarity * 100).toFixed(0)}%）——并入这一组
-                    </span>
-                  </label>
-                ) : preview ? (
-                  <p className="rounded-xl border border-dashed border-border/70 px-3 py-2 text-[11.5px] text-muted-foreground">
-                    没有找到相似度 ≥95% 的已有路线，将作为新的一组
-                  </p>
-                ) : null}
               </div>
+            )}
 
-              <div className="col-span-2">
-                <div className="mb-1.5 flex items-center justify-between gap-3">
-                  <span className="text-[10px] font-medium text-muted-foreground">
-                    活动图片 <span className="text-muted-foreground/70">· 可选</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => photoInputRef.current?.click()}
-                    disabled={!preview}
-                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-brand-ink transition-opacity hover:opacity-75 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <ImagePlus className="size-3" aria-hidden="true" /> 选择图片
-                  </button>
+            {phase === "parsing" ? (
+              <div className="absolute inset-0 z-10 grid place-items-center bg-card/55 backdrop-blur-[1px]">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">
+                  <Loader2 className="size-3 animate-spin" />
+                  解析轨迹
+                </span>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {tiles.map((tile) => (
+              <div key={tile.label} className="rounded-xl bg-secondary/55 px-3 py-2">
+                <div className="text-[9.5px] text-muted-foreground">{tile.label}</div>
+                <div className="mt-0.5 flex items-baseline gap-0.5 text-[13px] font-semibold tracking-[-0.01em] tabular-nums">
+                  {tile.value}
+                  <i className="text-[8.5px] font-medium not-italic text-muted-foreground">
+                    {tile.unit}
+                  </i>
                 </div>
+              </div>
+            ))}
+          </div>
 
-                <div
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    if (preview) setPhotoDragging(true);
-                  }}
-                  onDragLeave={() => setPhotoDragging(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setPhotoDragging(false);
-                    if (preview) pickPhoto(e.dataTransfer.files);
-                  }}
-                  className={cn(
-                    "flex min-h-[42px] items-center justify-center gap-2.5 rounded-[10px] border border-dashed px-3 py-1.5 transition-colors",
-                    photoDragging
-                      ? "border-brand/70 bg-brand-soft/35"
-                      : "border-border/80 bg-secondary/25"
-                  )}
-                >
-                  {photo && photoUrl ? (
-                    <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={photoUrl}
-                        alt="活动图片预览"
-                        className="size-8 flex-none rounded-md object-cover"
-                      />
-                      <span className="min-w-0 flex-1 truncate text-[10.5px] text-foreground/70">
-                        {photo.name}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={removePhoto}
-                        aria-label="移除活动图片"
-                        className="grid size-5 flex-none place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                      >
-                        <X className="size-3.5" />
-                      </button>
-                    </>
-                  ) : (
+          {detailChips.length ? (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9.5px] tabular-nums text-muted-foreground">
+              {detailChips.map((chip) => (
+                <span key={chip}>{chip}</span>
+              ))}
+            </div>
+          ) : null}
+
+          {/* 底部说明用 mt-auto 收口，两栏等高时不会留下突兀的空档 */}
+          <div className="mt-auto pt-3">
+            {match ? (
+              <label className="flex items-start gap-2 rounded-xl border border-border/70 bg-secondary/40 px-3 py-2 text-[11.5px] leading-relaxed">
+                <input
+                  type="checkbox"
+                  checked={joinGroup}
+                  onChange={(event) => setJoinGroup(event.target.checked)}
+                  className="mt-0.5 size-3.5 accent-[var(--brand)]"
+                />
+                <span>
+                  检测到同一条路线（已有 {match.count} 条，相似度{" "}
+                  {(match.similarity * 100).toFixed(0)}%）——并入这一组
+                </span>
+              </label>
+            ) : preview ? (
+              <p className="rounded-xl border border-dashed border-border/70 px-3 py-2 text-[11.5px] text-muted-foreground">
+                没有找到相似度 ≥95% 的已有路线，将作为新的一组
+              </p>
+            ) : (
+              <p className="rounded-xl border border-dashed border-border/70 px-3 py-2 text-[11.5px] text-muted-foreground">
+                拖入文件后，这里会显示同路线匹配结果；原始 GPX 会同时留档，供日后原样导出。
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* 右：可编辑信息 */}
+        <section className="flex h-full flex-col rounded-[26px] border border-border/80 bg-card p-[18px] shadow-[var(--shadow-card)] max-sm:rounded-[20px] max-sm:p-4">
+          <header className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-[14.5px] font-semibold tracking-[-0.01em]">
+                {phase === "done" ? "导入完成" : "活动信息"}
+              </h2>
+              <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted-foreground">
+                {phase === "done"
+                  ? "统计已刷新，可以继续导入下一条。"
+                  : "名称、类型、地点与日期会写进 D1，之后可随时编辑。"}
+              </p>
+            </div>
+            {phase === "done" ? (
+              <span className="flex-none rounded-full bg-hiking/15 px-2.5 py-1 text-[9.5px] font-semibold text-hiking">
+                已写入
+              </span>
+            ) : null}
+          </header>
+
+          {phase === "done" && done ? (
+            <div className="flex flex-1 flex-col items-center justify-center px-4 py-8 text-center">
+              <span className="grid size-14 place-items-center rounded-full bg-hiking/15 text-hiking">
+                <CheckCircle2 className="size-7" strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <h3 className="mt-4 text-[17px] font-semibold tracking-[-0.01em]">已写入 Track</h3>
+              <p className="mt-1.5 max-w-[330px] text-[11.5px] leading-relaxed text-muted-foreground">
+                {done.stats.distanceKm.toFixed(2)} km · 爬升{" "}
+                {Math.round(done.stats.elevationGainM)} m
+                {done.photo.saved ? " · 图片已保存到 R2" : ""}
+                {done.gpxSource ? " · 原始 GPX 已留档" : ""}
+              </p>
+              {done.photo.message ? (
+                <p className="mt-1.5 text-[10.5px] text-brand-ink">{done.photo.message}</p>
+              ) : null}
+              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                <Button asChild className="rounded-full">
+                  <Link href={`/tracks/${done.slug}`}>查看活动</Link>
+                </Button>
+                <Button type="button" variant="outline" className="rounded-full" onClick={reset}>
+                  继续导入
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-3.5 flex flex-1 flex-col">
+              <div className="grid grid-cols-2 gap-x-3.5 gap-y-3 max-sm:grid-cols-1">
+                <Field label="活动名称" className="col-span-2">
+                  <input
+                    value={form.title}
+                    onChange={(event) => setForm((state) => ({ ...state, title: event.target.value }))}
+                    disabled={!preview}
+                    placeholder="解析后自动填入"
+                    maxLength={120}
+                    className={INPUT}
+                  />
+                </Field>
+
+                <Field label="运动类型">
+                  <Select
+                    value={form.sport}
+                    onValueChange={(value) => setForm((state) => ({ ...state, sport: value as Sport }))}
+                    disabled={!preview}
+                  >
+                    <SelectTrigger className="h-[34px] w-full rounded-[10px] border-transparent bg-secondary/60 px-3 text-[12.5px] shadow-none focus:ring-2 focus:ring-ring/30 disabled:opacity-60">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl">
+                      {SPORTS.map((sport) => (
+                        <SelectItem
+                          key={sport.value}
+                          value={sport.value}
+                          className="rounded-lg text-[12.5px]"
+                        >
+                          {sport.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+
+                <Field label="活动日期">
+                  <input
+                    type="date"
+                    value={form.date}
+                    onChange={(event) => setForm((state) => ({ ...state, date: event.target.value }))}
+                    disabled={!preview}
+                    className={cn(
+                      INPUT,
+                      "[&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-55"
+                    )}
+                  />
+                </Field>
+
+                <Field label="活动地点" className="col-span-2">
+                  <input
+                    value={form.location}
+                    onChange={(event) =>
+                      setForm((state) => ({ ...state, location: event.target.value }))
+                    }
+                    disabled={!preview}
+                    placeholder="例如 东莞 · 松山湖"
+                    maxLength={120}
+                    className={INPUT}
+                  />
+                </Field>
+
+                <Field label="活动描述" className="col-span-2">
+                  <textarea
+                    value={form.notes}
+                    onChange={(event) => setForm((state) => ({ ...state, notes: event.target.value }))}
+                    disabled={!preview}
+                    rows={3}
+                    maxLength={2000}
+                    placeholder="记录天气、路线、补给或身体感受"
+                    className={cn(INPUT, "h-auto min-h-[78px] resize-none py-2 leading-relaxed")}
+                  />
+                </Field>
+
+                <div className="col-span-2">
+                  <div className="mb-1.5 flex items-center justify-between gap-3">
+                    <span className="text-[10px] font-medium text-muted-foreground">
+                      活动图片 <span className="text-muted-foreground/70">· 可选</span>
+                    </span>
                     <button
                       type="button"
                       onClick={() => photoInputRef.current?.click()}
                       disabled={!preview}
-                      className="w-full text-center text-[10.5px] text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-brand-ink transition-opacity hover:opacity-75 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      拖拽图片到这里，或点击「+ 选择图片」
+                      <ImagePlus className="size-3" aria-hidden="true" /> 选择图片
                     </button>
-                  )}
-                </div>
-                <input
-                  ref={photoInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
-                  onChange={(e) => pickPhoto(e.target.files)}
-                  className="hidden"
-                />
-              </div>
-            </div>
-
-            <div className="mt-3.5 grid grid-cols-4 gap-2 max-sm:grid-cols-2">
-              {tiles.map((tile) => (
-                <div key={tile.label} className="rounded-[10px] bg-secondary/55 px-3 py-2">
-                  <div className="text-[9px] text-muted-foreground">{tile.label}</div>
-                  <div className="mt-0.5 flex items-baseline gap-0.5 text-[12.5px] font-semibold tracking-[-0.01em] tabular-nums">
-                    {tile.value}
-                    <i className="text-[8.5px] font-medium not-italic text-muted-foreground">
-                      {tile.unit}
-                    </i>
                   </div>
+
+                  <div
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      if (preview) setPhotoDragging(true);
+                    }}
+                    onDragLeave={() => setPhotoDragging(false)}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      setPhotoDragging(false);
+                      if (preview) pickPhoto(event.dataTransfer.files);
+                    }}
+                    className={cn(
+                      "flex min-h-[44px] items-center justify-center gap-2.5 rounded-[10px] border border-dashed px-3 py-1.5 transition-colors",
+                      photoDragging
+                        ? "border-brand/70 bg-brand-soft/35"
+                        : "border-border/80 bg-secondary/25"
+                    )}
+                  >
+                    {photo && photoUrl ? (
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={photoUrl}
+                          alt="活动图片预览"
+                          className="size-8 flex-none rounded-md object-cover"
+                        />
+                        <span className="min-w-0 flex-1 truncate text-[10.5px] text-foreground/70">
+                          {photo.name}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={removePhoto}
+                          aria-label="移除活动图片"
+                          className="grid size-5 flex-none place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => photoInputRef.current?.click()}
+                        disabled={!preview}
+                        className="w-full text-center text-[10.5px] text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        拖拽图片到这里，或点击「+ 选择图片」
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    onChange={(event) => pickPhoto(event.target.files)}
+                    className="hidden"
+                  />
                 </div>
-              ))}
-            </div>
-
-            {detailChips.length ? (
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9.5px] tabular-nums text-muted-foreground">
-                {detailChips.map((chip) => (
-                  <span key={chip}>{chip}</span>
-                ))}
               </div>
-            ) : null}
 
-            <Button
-              type="button"
-              onClick={confirmImport}
-              disabled={!preview || !form.title.trim() || phase === "saving" || phase === "parsing"}
-              className="mt-3.5 h-10 w-full rounded-[11px] text-[12.5px] font-semibold shadow-[0_12px_30px_-16px_rgba(221,116,84,0.95)]"
-            >
-              {phase === "saving" ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" /> 写入中…
-                </>
-              ) : (
-                "确认导入并更新统计"
-              )}
-            </Button>
-          </>
-        )}
+              {busy ? (
+                <div className="mt-3 flex items-center gap-2 rounded-xl bg-secondary/60 px-3 py-2 text-[11.5px] font-medium">
+                  <span className="size-3 animate-spin rounded-full border-2 border-brand/30 border-t-brand" />
+                  {phase === "parsing" ? "解析 GPX、计算省市与路线相似度…" : "正在写入 D1…"}
+                </div>
+              ) : null}
+
+              <div className="mt-auto pt-3.5">
+                <Button
+                  type="button"
+                  onClick={confirmImport}
+                  disabled={!preview || !form.title.trim() || busy}
+                  className="h-10 w-full rounded-[11px] text-[12.5px] font-semibold shadow-[0_12px_30px_-16px_rgba(221,116,84,0.95)]"
+                >
+                  {phase === "saving" ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" /> 写入中…
+                    </>
+                  ) : (
+                    "确认导入并更新统计"
+                  )}
+                </Button>
+                <p className="mt-2 text-center text-[9.5px] text-muted-foreground">
+                  原始 GPX 会一并留存，之后可在「批量导出」里原样取回
+                </p>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* 3 · 流程条：整行三列，不再把左卡片撑高 */}
+      <section
+        aria-label="导入流程"
+        className="rounded-[24px] border border-border/80 bg-card px-[18px] py-3.5 shadow-[var(--shadow-card)] max-sm:px-4"
+      >
+        <ol className="grid grid-cols-3 gap-4 max-sm:grid-cols-1 max-sm:gap-0">
+          {STEPS.map((step, index) => {
+            const Icon = step.icon;
+            return (
+              <li
+                key={step.no}
+                className={cn(
+                  "flex items-start gap-3",
+                  index > 0 && "max-sm:mt-3 max-sm:border-t max-sm:border-border/50 max-sm:pt-3"
+                )}
+              >
+                <span className="mt-0.5 grid size-7 flex-none place-items-center rounded-full border border-border/80 bg-secondary/30 text-[9px] font-semibold text-muted-foreground">
+                  {step.no}
+                </span>
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 text-[11.5px] font-semibold">
+                    <Icon className="size-3.5 text-brand-ink" strokeWidth={1.8} aria-hidden="true" />
+                    {step.title}
+                  </p>
+                  <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted-foreground">
+                    {step.desc}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       </section>
     </div>
   );

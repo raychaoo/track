@@ -1,24 +1,16 @@
 import { guardAdmin } from "@/lib/auth/guard";
-import { describeRoute } from "@/lib/geo/regions";
-import { boundsOf, decimateWithin, parseGpx, previewPath, summarize } from "@/lib/gpx/parse";
-import type { GpxPreview } from "@/lib/import/types";
-import type { Sport } from "@/lib/types";
+import { buildGpxPreview } from "@/lib/gpx/preview";
 
 export const runtime = "nodejs";
 
 const MAX_BYTES = 25 * 1024 * 1024;
 
-function todayInShanghai(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(new Date());
-}
-
-function sportFromGpx(type: string | null): Sport {
-  const value = (type ?? "").toLowerCase();
-  if (/hik|walk/.test(value)) return "hiking";
-  if (/run|trail|other/.test(value)) return "other";
-  return "cycling";
-}
-
+/**
+ * GPX 预览接口。
+ *
+ * 导入页已经改为**在浏览器里解析**（见 lib/gpx/preview.ts），Worker 不再承担一次导入的
+ * XML 解析成本；这个接口保留给脚本 / 外部工具，内部复用同一份纯函数，保证口径一致。
+ */
 export async function POST(request: Request) {
   const denied = await guardAdmin();
   if (denied) return denied;
@@ -41,38 +33,9 @@ export async function POST(request: Request) {
     return Response.json({ error: "只接受 .gpx 文件" }, { status: 415 });
   }
 
-  const xml = await file.text();
-  const parsed = parseGpx(xml, file.name);
-  if (parsed.points.length < 2) {
-    return Response.json({ error: "解析不到轨迹点，确认导出的是 GPX 1.1 文件" }, { status: 422 });
+  const result = buildGpxPreview(await file.text(), file.name);
+  if (!result.ok) {
+    return Response.json({ error: result.error }, { status: 422 });
   }
-
-  const points = decimateWithin(parsed.points);
-  if (points.length < 2) {
-    return Response.json({ error: "有效轨迹点太少，无法生成预览" }, { status: 422 });
-  }
-
-  const startedAt =
-    parsed.startTime && Number.isFinite(Date.parse(parsed.startTime))
-      ? parsed.startTime
-      : `${todayInShanghai()}T08:00:00+08:00`;
-
-  const preview: GpxPreview = {
-    fileName: file.name,
-    title: parsed.name || file.name.replace(/\.gpx$/i, ""),
-    startedAt,
-    suggestedSport: sportFromGpx(parsed.gpxType),
-    creator: parsed.creator,
-    gpxType: parsed.gpxType,
-    metadataTime: parsed.metadataTime,
-    location: describeRoute(points)?.label ?? null,
-    points,
-    bounds: boundsOf(points),
-    preview: previewPath(points),
-    pointCount: points.length,
-    rawPointCount: parsed.points.length,
-    stats: summarize(points, parsed.startTime, parsed.endTime),
-  };
-
-  return Response.json(preview);
+  return Response.json(result.preview);
 }
