@@ -25,23 +25,38 @@ export function formatClock(totalSeconds: number): string {
     : `${minutes}:${pad(seconds)}`;
 }
 
+const CN_TIME_ZONE = "Asia/Shanghai";
+
+/**
+ * 日期格式化必须显式钉死时区：Worker 跑在 UTC、浏览器在 +08，
+ * 用运行时本地时区会让「北京时间 0–8 点」的晨骑在服务端渲染成前一天，
+ * 客户端再渲染成当天，于是 hydration 文本对不上（React #418）。
+ */
+const cnDate = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: CN_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const cnDateShort = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: CN_TIME_ZONE,
+  month: "numeric",
+  day: "numeric",
+});
+
 export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("zh-CN", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
+  return cnDate.format(new Date(iso));
 }
 
 export function formatDateShort(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getMonth() + 1}月${d.getDate()}日`;
+  const parts = cnDateShort.formatToParts(new Date(iso));
+  const month = parts.find((part) => part.type === "month")?.value ?? "";
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  return `${month}月${day}日`;
 }
 
-const CN_TIME_ZONE = "Asia/Shanghai";
-
-/** GPX 时间通常是 UTC，统一按站点所在时区展示 */
-export function formatTime(iso: string): string {
+/** GPX 时间通常是 UTC，统一按站点所在时区展示 */export function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("zh-CN", {
     timeZone: CN_TIME_ZONE,
     hour: "2-digit",
