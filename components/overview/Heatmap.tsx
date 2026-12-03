@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SurfaceCard } from "@/components/ui/surface-card";
 import { heatLevel, type DayCell } from "@/lib/data/metrics";
 import { formatNumber } from "@/lib/format";
@@ -24,6 +24,15 @@ interface Props {
 
 export function Heatmap({ weeks, months, count }: Props) {
   const [mode, setMode] = useState<"grid" | "bars">("grid");
+  const [picked, setPicked] = useState<DayCell | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // 手机上 52 周会横向滚动：默认停在本周，用户先看到最近的状态
+  useEffect(() => {
+    if (mode !== "grid") return;
+    const el = scrollRef.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [mode, weeks.length]);
 
   const { monthLabels, activeDays } = useMemo(() => {
     const labels: { index: number; label: string }[] = [];
@@ -89,47 +98,72 @@ export function Heatmap({ weeks, months, count }: Props) {
               ))}
             </div>
 
-            <div className="min-w-0 flex-1">
-              <div className="relative mb-1 h-3">
-                {monthLabels.map((m) => (
-                  <span
-                    key={m.index}
-                    className="absolute top-0 text-[9.5px] whitespace-nowrap text-muted-foreground"
-                    style={{ left: `${(m.index / weeks.length) * 100}%` }}
-                  >
-                    {m.label}
-                  </span>
-                ))}
-              </div>
+            {/* 52 周在手机上会挤成 3px：固定最小列宽并横向滚动，保证每格可辨认 */}
+            <div
+              ref={scrollRef}
+              className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:thin]"
+            >
+              <div className="min-w-[660px] max-sm:pr-1 sm:min-w-0">
+                <div className="relative mb-1 h-3">
+                  {monthLabels.map((m) => (
+                    <span
+                      key={m.index}
+                      className="absolute top-0 text-[9.5px] whitespace-nowrap text-muted-foreground"
+                      style={{ left: `${(m.index / weeks.length) * 100}%` }}
+                    >
+                      {m.label}
+                    </span>
+                  ))}
+                </div>
 
-              <div
-                className="grid gap-[3px]"
-                style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}
-              >
-                {weeks.map((col, ci) => (
-                  <div key={ci} className="flex flex-col gap-[3px]">
-                    {col.map((day) => {
-                      const level = heatLevel(day.km);
-                      return (
-                        <span
-                          key={day.date}
-                          title={`${day.date} · ${day.count ? `${formatNumber(day.km, 1)} km / ${day.count} 次` : "无活动"}`}
-                          className={cn(
-                            "aspect-square w-full rounded-[3px] transition-transform hover:scale-110",
-                            LEVEL_CLASS[level]
-                          )}
-                        />
-                      );
-                    })}
-                  </div>
-                ))}
+                <div
+                  className="grid gap-[3px]"
+                  style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}
+                >
+                  {weeks.map((col, ci) => (
+                    <div key={ci} className="flex flex-col gap-[3px]">
+                      {col.map((day) => {
+                        const level = heatLevel(day.km);
+                        const active = picked?.date === day.date;
+                        return (
+                          <button
+                            key={day.date}
+                            type="button"
+                            onClick={() => setPicked(day)}
+                            title={`${day.date} · ${day.count ? `${formatNumber(day.km, 1)} km / ${day.count} 次` : "无活动"}`}
+                            aria-label={`${day.date}，${day.count ? `${formatNumber(day.km, 1)} 公里，${day.count} 次活动` : "无活动"}`}
+                            aria-pressed={active}
+                            className={cn(
+                              "aspect-square w-full rounded-[3px] transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
+                              LEVEL_CLASS[level],
+                              active && "ring-2 ring-brand/70 ring-offset-1 ring-offset-card"
+                            )}
+                          />
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="mt-3 flex items-center justify-between text-[10.5px] text-muted-foreground">
-            <span>每格 = 1 天，颜色越深里程越长</span>
-            <span className="flex items-center gap-1">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[10.5px] text-muted-foreground">
+            <span className="min-w-0">
+              {picked ? (
+                <>
+                  <b className="font-semibold tabular-nums text-foreground/80">{picked.date}</b>
+                  {" · "}
+                  {picked.count
+                    ? `${formatNumber(picked.km, 1)} km / ${picked.count} 次`
+                    : "无活动"}
+                </>
+              ) : (
+                "点按方格查看当天数据"
+              )}
+              <span className="ml-1.5 text-muted-foreground/70 sm:hidden">· 左右滑动看全年</span>
+            </span>
+            <span className="flex flex-none items-center gap-1">
               少
               {LEVEL_CLASS.map((c, i) => (
                 <span key={i} className={cn("size-[10px] rounded-[2.5px]", c)} />

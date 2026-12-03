@@ -11,7 +11,7 @@ const COLOR: Record<Sport, string> = {
 
 export function SportCard({ shares, total }: { shares: SportShare[]; total: number }) {
   return (
-    <SurfaceCard title="运动分布" desc="按运动类型拆分的里程占比" className="h-full" contentClassName="flex flex-1 flex-col pt-4 pb-4">
+    <SurfaceCard title="运动分布" desc="按运动类型拆分的里程占比" contentClassName="flex flex-col pt-4 pb-4">
       <div className="mb-4 flex h-[10px] gap-[3px]" role="img" aria-label="里程占比">
         {shares.map((s) => (
           <span
