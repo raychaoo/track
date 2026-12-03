@@ -4,14 +4,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { LatLngBounds, LayerGroup, Map as LeafletMap, Polyline, CircleMarker } from "leaflet";
 import { AMAP_TILE, wgs84ToGcj02 } from "@/lib/map/gcj02";
 import { focusBounds } from "@/lib/map/geo";
+import { resolvePoints } from "@/lib/map/outline";
 import { colorForValue, rangeOf, valueSeries, type ColorMode } from "@/lib/map/color";
 import type { TrackPoint } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { hasAmapKey } from "@/lib/map/amap";
 import { AmapTrackMap } from "./AmapTrackMap";
-import type { MapRoute, PlaybackState, TrackMapProps } from "./types";
+import type { MapRoute, MapRouteWithPoints, PlaybackState, TrackMapProps } from "./types";
 
-export type { MapRoute, PlaybackState, TrackMapProps };
+export type { MapRoute, MapRouteWithPoints, PlaybackState, TrackMapProps };
 
 const COLOR: Record<string, string> = {
   cycling: "#c0674a",
@@ -80,8 +81,19 @@ function LeafletTrackMap({
   onPlaybackRef.current = onPlayback;
 
   // 初始视野只框住主体路线，异地样本仍然画出来，但不把地图缩到全国
-  const focusRoutes = useMemo(() => focusBounds(routes), [routes]);
-  const route = routes[0];
+  //
+  // 点集来源：列表页给的是 polyline outline，这里在客户端解码一次；
+  // 详情页给的是真点集。解码结果缓存在 ref 里，地图初始化只读 ref，
+  // 这样父组件重渲染（新数组）也不会重建整张地图。
+  const decoded = useMemo<MapRouteWithPoints[]>(
+    () => routes.map((item) => ({ ...item, points: resolvePoints(item.points, item.outline) })),
+    [routes]
+  );
+  const decodedRef = useRef(decoded);
+  decodedRef.current = decoded;
+
+  const focusRoutes = useMemo(() => focusBounds(decoded), [decoded]);
+  const route = decoded[0];
 
   useEffect(() => {
     let disposed = false;
@@ -110,16 +122,18 @@ function LeafletTrackMap({
       mapRef.current = map;
 
       // 先定视野再叠图层，否则 canvas 渲染器会在没有 viewport 时裁剪而报错
+      const list = decodedRef.current;
+      const first = list[0];
       const focusSlugs = new Set(focusRoutes.map((r) => r.slug));
-      const toLatLngs = (r: MapRoute) =>
+      const toLatLngs = (r: MapRouteWithPoints) =>
         r.points.map((p) => wgs84ToGcj02(p[0], p[1]) as [number, number]);
 
-      const focusLatLngs = routes
+      const focusLatLngs = list
         .filter((r) => r.points.length > 0 && focusSlugs.has(r.slug))
         .map(toLatLngs);
       const initialLatLngs = focusLatLngs.length
         ? focusLatLngs
-        : routes.filter((r) => r.points.length > 0).map(toLatLngs);
+        : list.filter((r) => r.points.length > 0).map(toLatLngs);
 
       if (initialLatLngs.length) {
         const overviewBounds = L.latLngBounds(initialLatLngs.flat() as [number, number][]);
@@ -140,7 +154,7 @@ function LeafletTrackMap({
       }).addTo(map);
 
       const allLatLngs: [number, number][] = [];
-      const prepared = routes
+      const prepared = list
         .filter((r) => r.points.length > 0)
         .map((r) => ({ r, latlngs: toLatLngs(r) }));
 
@@ -236,8 +250,8 @@ function LeafletTrackMap({
 
       /* ---------- 回放定位点：先建好并隐藏，播放 / 暂停只控制动画 ---------- */
       playbackMarkerRef.current = null;
-      if (route?.points.length > 2) {
-        const marker = L.circleMarker(toLatLngs(route)[0], {
+      if (first?.points.length > 2) {
+        const marker = L.circleMarker(toLatLngs(first)[0], {
           radius: 7,
           color: "#ffffff",
           weight: 2.5,

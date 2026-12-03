@@ -1,5 +1,6 @@
 import { HR_CONFIG } from "@/lib/config";
-import type { ActivitySummary, RouteData, Sport } from "@/lib/types";
+import { cellKey, decodeCells } from "@/lib/geo/cells";
+import type { ActivitySummary, Sport } from "@/lib/types";
 
 /** Banister TRIMP：按心率储备比例加权的训练负荷 */
 export function computeTrimp(activity: ActivitySummary): number {
@@ -23,11 +24,16 @@ export interface ExplorationStats {
   monthly: { key: string; label: string; value: number }[];
 }
 
-/** 100m 网格探索度：按时间顺序把没见过的格子算作“新探索” */
+/**
+ * 100m 网格探索度：按时间顺序把没见过的格子算作「新探索」。
+ *
+ * 格子是导入时去重算好的（理解析成本只在这里：base64 → Int32Array），
+ * 不再对全量点做浮点除法。
+ */
 export function explorationStats(
-  routes: { points: RouteData["points"]; distanceKm: number; startedAt?: string }[]
+  routes: { cells: string; distanceKm: number; startedAt?: string }[]
 ): ExplorationStats {
-  const seen = new Set<string>();
+  const seen = new Set<number>();
   const byMonth = new Map<string, number>();
   let freshCells = 0;
   let totalKm = 0;
@@ -35,13 +41,13 @@ export function explorationStats(
   for (const route of [...routes].sort((a, b) => (a.startedAt ?? "").localeCompare(b.startedAt ?? ""))) {
     totalKm += route.distanceKm;
     const month = route.startedAt?.slice(0, 7) ?? "";
-    for (const point of route.points) {
-      const key = `${Math.round(point[0] / 0.001)}:${Math.round(point[1] / 0.001)}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        freshCells += 1;
-        if (month) byMonth.set(month, (byMonth.get(month) ?? 0) + 1);
-      }
+    const cells = decodeCells(route.cells);
+    for (let i = 0; i + 1 < cells.length; i += 2) {
+      const key = cellKey(cells[i], cells[i + 1]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      freshCells += 1;
+      if (month) byMonth.set(month, (byMonth.get(month) ?? 0) + 1);
     }
   }
 

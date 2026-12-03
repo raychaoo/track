@@ -5,6 +5,10 @@ import { getD1 } from "@/lib/db/raw";
 import type { D1Database } from "@/lib/db/d1";
 import { resolveLocation } from "@/lib/geo/regions";
 import { resampleTrack } from "@/lib/geo/similarity";
+import { encodeCells, gridCells } from "@/lib/geo/cells";
+import { encodePolyline } from "@/lib/map/polyline";
+import { compactPreview } from "@/lib/map/preview";
+import { overviewPoints } from "@/lib/map/simplify";
 import { hrZoneSeconds } from "@/lib/data/insights";
 import { encodeSplits, SPLIT_STEPS, type EncodedSplits } from "@/lib/data/splits";
 import type { RouteRegion } from "@/lib/geo/regions";
@@ -46,7 +50,10 @@ interface InsertInput {
   /** 浏览器算好的省市归属；旧批量上传路径没有，写 null */
   routeGroup?: string | null;
   region?: RouteRegion | null;
-  overview?: [number, number][];
+  /** 列表页要的三份紧凑几何：缩略图路径 / 地图轮廓 / 探索网格 */
+  preview: string;
+  outline: string;
+  cells: string;
   /** 浏览器算好的分段与心率区间；旧批量路径由服务端现场算 */
   splits: EncodedSplits;
   hrZones: number[];
@@ -165,6 +172,23 @@ function normalizeHrZones(input: unknown): number[] | null {
   return values.map((value) => Math.round(value));
 }
 
+/** polyline 的字符集固定是 63..126，别的字符说明不是我们的编码 */
+function cleanPolyline(value: unknown, max = 200_000): string | null {
+  if (typeof value !== "string" || !value || value.length > max) return null;
+  return /^[\x3f-\x7e]+$/.test(value) ? value : null;
+}
+
+function cleanCells(value: unknown, max = 2_000_000): string | null {
+  if (typeof value !== "string" || !value || value.length > max) return null;
+  return /^[A-Za-z0-9+/]+={0,2}$/.test(value) ? value : null;
+}
+
+/** 缩略图路径只由 M / L / 整数 / 小数组成 */
+function cleanPreview(value: unknown, max = 40_000): string | null {
+  if (typeof value !== "string" || !value || value.length > max) return null;
+  return /^[ML0-9.\-\s]+$/.test(value) ? value : null;
+}
+
 function endTimeFromPoints(startedAt: string, points: TrackPoint[]): string | null {
   const secs = points
     .map((p) => p[5])
@@ -192,9 +216,9 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
         avg_temp_c, min_temp_c, max_temp_c, avg_cadence, max_cadence, avg_power,
         max_power, calories, source, notes, gpx_creator, gpx_name, gpx_type,
         route_json, bounds_json, preview, region_json, route_group,
-        overview_json, point_count, start_lat, start_lon, route_sig_json, hr_zones_json,
-        splits_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        point_count, start_lat, start_lon, route_sig_json, hr_zones_json,
+        splits_json, outline, cells)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -230,17 +254,18 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
       input.gpxType,
       JSON.stringify(input.points),
       JSON.stringify(boundsOf(input.points)),
-      previewPath(input.points),
+      input.preview,
       // 省市归属由浏览器算好传上来（868KB 城市边界数据只在导入页加载），服务端不再解析几何
       JSON.stringify(input.region ?? null),
       input.routeGroup ?? null,
-      JSON.stringify(input.overview ?? []),
-      input.overview?.length ?? 0,
-      input.overview?.[0]?.[0] ?? null,
-      input.overview?.[0]?.[1] ?? null,
+      input.points.length,
+      input.points[0]?.[0] ?? null,
+      input.points[0]?.[1] ?? null,
       JSON.stringify(resampleTrack(input.points)),
       JSON.stringify(input.hrZones),
-      JSON.stringify(input.splits)
+      JSON.stringify(input.splits),
+      input.outline,
+      input.cells
     )
     .run();
 
@@ -282,6 +307,11 @@ async function confirmImport(
   const splits = normalizeSplits(payload.splits) ?? encodeSplits(points);
   const hrZones =
     normalizeHrZones(payload.hrZones) ?? hrZoneSeconds(points, stats.durationSec);
+  // 列表页的三份紧凑几何同样由浏览器算好，服务端只校验形状
+  const preview = cleanPreview(payload.preview) ?? compactPreview(previewPath(points), 160);
+  const outline =
+    cleanPolyline(payload.outline) ?? encodePolyline(overviewPoints(points, 0.03, 300));
+  const cells = cleanCells(payload.cells) ?? encodeCells(gridCells(points));
 
   const location = resolveLocation(
     typeof payload.location === "string" ? payload.location : null,
@@ -329,6 +359,9 @@ async function confirmImport(
       region: payload.region ?? null,
       // 归组由用户在导入页决定：带 group 就并入，否则新建一个
       routeGroup: payload.routeGroup ?? newRouteGroupId(),
+      preview,
+      outline,
+      cells,
       splits,
       hrZones,
     });
@@ -410,6 +443,9 @@ async function legacyBatch(db: D1Database | null, form: FormData): Promise<Respo
       // 旧批量路径没有浏览器算好的派生数据，服务端现算一次（主理人手动触发，CPU 不是瓶颈）
       const splits = encodeSplits(points);
       const hrZones = hrZoneSeconds(points, stats.durationSec);
+      const preview = compactPreview(previewPath(points), 160);
+      const outline = encodePolyline(overviewPoints(points, 0.03, 300));
+      const cells = encodeCells(gridCells(points));
       const startedAt =
         parsed.startTime && Number.isFinite(Date.parse(parsed.startTime))
           ? parsed.startTime
@@ -428,6 +464,9 @@ async function legacyBatch(db: D1Database | null, form: FormData): Promise<Respo
           gpxCreator: cleanMeta(parsed.creator, 120),
           gpxName: cleanMeta(parsed.name, 160),
           gpxType: cleanMeta(parsed.gpxType, 80),
+          preview,
+          outline,
+          cells,
           splits,
           hrZones,
         });

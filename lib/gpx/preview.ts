@@ -3,6 +3,10 @@ import type { Sport } from "@/lib/types";
 import { describeRoute } from "@/lib/geo/regions";
 import { encodeSplits } from "@/lib/data/splits";
 import { hrZoneSeconds } from "@/lib/data/insights";
+import { gridCells, encodeCells } from "@/lib/geo/cells";
+import { encodePolyline } from "@/lib/map/polyline";
+import { compactPreview } from "@/lib/map/preview";
+import { overviewPoints } from "@/lib/map/simplify";
 import { boundsOf, decimateWithin, parseGpx, previewPath, summarize } from "./parse";
 
 /**
@@ -60,7 +64,11 @@ export function buildGpxPreview(xml: string, fileName: string): GpxPreviewResult
       location: describeRoute(points)?.label ?? null,
       points,
       bounds: boundsOf(points),
-      preview: previewPath(points),
+      // 列表页要的三份紧凑几何：缩略图路径 / 地图轮廓 / 探索网格，
+      // 全部在浏览器里算好，Worker 只存字符串
+      preview: compactPreview(previewPath(points), 160),
+      outline: encodePolyline(overviewPoints(points, 0.03, 300)),
+      cells: encodeCells(gridCells(points)),
       // 分段与区间在导入侧一次算好，详情页只解码（服务端 10ms CPU 配额留给查询）
       splits: encodeSplits(points),
       hrZones: hrZoneSeconds(points, stats.durationSec),

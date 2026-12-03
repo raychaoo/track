@@ -2,6 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { describeRoute } from "@/lib/geo/regions";
 import { overviewPoints } from "@/lib/map/simplify";
+import { encodePolyline } from "@/lib/map/polyline";
+import { compactPreview } from "@/lib/map/preview";
+import { encodeCells, gridCells } from "@/lib/geo/cells";
 import { hrZoneSeconds } from "@/lib/data/insights";
 import { computeSplitGroups } from "@/lib/data/splits";
 import type { Activity, ActivitySummary, Photo } from "@/lib/types";
@@ -64,6 +67,8 @@ function load(): Activity[] {
     })
     .map(derive)
     .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
+  // 数据变了，派生几何缓存一起重建
+  geometry.clear();
   cacheStamp = stamp;
   return cache;
 }
@@ -82,6 +87,31 @@ function derive(activity: Activity): Activity {
   };
 }
 
+interface CardGeometry {
+  outline: string;
+  cells: string;
+  preview: string;
+}
+
+/**
+ * 列表页那三份紧凑几何在本地也按「导入时算好」的语义走：
+ * 首次读取时算一次并挂在模块缓存里，mtime 变了整体重建。
+ */
+const geometry = new Map<string, CardGeometry>();
+
+function geometryOf(activity: Activity): CardGeometry {
+  const hit = geometry.get(activity.slug);
+  if (hit) return hit;
+  const points = activity.route.points;
+  const value: CardGeometry = {
+    outline: encodePolyline(overviewPoints(points, 0.03, 300)),
+    cells: encodeCells(gridCells(points)),
+    preview: compactPreview(activity.route.preview, 160),
+  };
+  geometry.set(activity.slug, value);
+  return value;
+}
+
 export function createLocalStore(): ActivityStore {
   // 生产环境读 D1 里导入时算好的列；只有本地开发会走这里，实时算一次无妨
   const withRegion = (activity: Activity): Activity =>
@@ -95,7 +125,11 @@ export function createLocalStore(): ActivityStore {
         const { route, photos, splits, hrZoneSeconds, ...rest } = withRegion(activity);
         void splits;
         void hrZoneSeconds;
-        return { ...rest, preview: route.preview, photoCount: photos.length };
+        return {
+          ...rest,
+          preview: geometryOf(activity).preview,
+          photoCount: photos.length,
+        };
       });
     },
 
@@ -118,18 +152,22 @@ export function createLocalStore(): ActivityStore {
     },
 
     async listCards(): Promise<RouteCard[]> {
-      return load().map((a) => ({
-        slug: a.slug,
-        sport: a.sport,
-        title: a.title,
-        startedAt: a.startedAt,
-        distanceKm: a.distanceKm,
-        durationSec: a.durationSec,
-        pointCount: a.route.points.length,
-        hrZoneSeconds: [],
-        region: withRegion(a).region ?? null,
-        points: overviewPoints(a.route.points),
-      }));
+      return load().map((a) => {
+        const geo = geometryOf(a);
+        return {
+          slug: a.slug,
+          sport: a.sport,
+          title: a.title,
+          startedAt: a.startedAt,
+          distanceKm: a.distanceKm,
+          durationSec: a.durationSec,
+          pointCount: a.route.points.length,
+          hrZoneSeconds: a.hrZoneSeconds ?? [],
+          region: withRegion(a).region ?? null,
+          outline: geo.outline,
+          cells: geo.cells,
+        };
+      });
     },
 
     async listHeads(): Promise<RouteHead[]> {

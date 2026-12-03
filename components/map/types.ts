@@ -5,8 +5,14 @@ export interface MapRoute {
   slug: string;
   sport: string;
   title?: string;
-  points: TrackPoint[];
+  /** 完整点集（详情页 / 导入预览）；列表页用 outline 代替 */
+  points?: TrackPoint[];
+  /** polyline 编码的地图轮廓，客户端解码（列表页为了省 CPU 走这条路） */
+  outline?: string;
 }
+
+/** 需要真点集的场景（详情地图、回放、按数值着色）用它收敛类型 */
+export type MapRouteWithPoints = MapRoute & { points: TrackPoint[] };
 
 export interface PlaybackState {
   km: number;

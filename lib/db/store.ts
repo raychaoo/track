@@ -38,8 +38,10 @@ export interface RouteCard {
   /** 各心率区间的秒数（导入时算好） */
   hrZoneSeconds: number[];
   region: ActivitySummary["region"];
-  /** 抽稀后的几何，只含经纬度 */
-  points: TrackPoint[];
+  /** 地图轮廓，polyline 编码（客户端解码，服务端零解析） */
+  outline: string;
+  /** 100m 探索网格，base64(Int32 对) */
+  cells: string;
 }
 
 /** 同路线匹配用的轻量行 */

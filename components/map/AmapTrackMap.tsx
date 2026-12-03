@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { TrackMapProps } from "./types";
+import type { MapRouteWithPoints, TrackMapProps } from "./types";
 import { amapThemeStyle, loadAmap } from "@/lib/map/amap";
 import { colorForValue, rangeOf, valueSeries } from "@/lib/map/color";
 import { wgs84ToGcj02 } from "@/lib/map/gcj02";
 import { focusBounds } from "@/lib/map/geo";
+import { resolvePoints } from "@/lib/map/outline";
 import { cn } from "@/lib/utils";
 
 const COLOR: Record<string, string> = {
@@ -95,8 +96,15 @@ export function AmapTrackMap({
   onSelectRef.current = onSelect;
   onPlaybackRef.current = onPlayback;
 
-  const focusRoutes = useMemo(() => focusBounds(routes), [routes]);
-  const route = routes[0];
+  const decoded = useMemo<MapRouteWithPoints[]>(
+    () => routes.map((item) => ({ ...item, points: resolvePoints(item.points, item.outline) })),
+    [routes]
+  );
+  const decodedRef = useRef(decoded);
+  decodedRef.current = decoded;
+
+  const focusRoutes = useMemo(() => focusBounds(decoded), [decoded]);
+  const route = decoded[0];
   /** 地图和图层建好后 +1，让描边 / 选中态 effect 再跑一次 */
   const [ready, setReady] = useState(0);
   // zoomControls 目前由高德默认控件负责，保留参数以兼容调用方
@@ -145,7 +153,9 @@ export function AmapTrackMap({
         return new BoundsCtor([minLng, minLat], [maxLng, maxLat]);
       };
 
-      const prepared = routes
+      const list = decodedRef.current;
+      const first = list[0];
+      const prepared = list
         .filter((r) => r.points.length > 0)
         .map((r) => ({ r, path: lngLatPath(r.points) }));
       const focusSlugs = new Set(focusRoutes.map((r) => r.slug));
@@ -288,12 +298,12 @@ export function AmapTrackMap({
 
       // 回放定位点：先建好并隐藏，播放 / 暂停只控制动画，不重建地图
       playbackMarkerRef.current = null;
-      if (route && route.points.length > 2) {
+      if (first && first.points.length > 2) {
         const CircleMarkerCtor = AMap.CircleMarker as new (
           opts: Record<string, unknown>
         ) => PlaybackMarker;
         const marker = new CircleMarkerCtor({
-          center: toLngLat(route.points[0]),
+          center: toLngLat(first.points[0]),
           radius: 7,
           strokeColor: "#ffffff",
           strokeWeight: 2.5,

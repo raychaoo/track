@@ -10,7 +10,6 @@ import { YearChart } from "@/components/overview/YearChart";
 import { KpiPanel } from "@/components/kpi/KpiPanel";
 import { Button } from "@/components/ui/button";
 import { listCardsCached, listSummariesCached } from "@/lib/db";
-import { overviewPoints } from "@/lib/map/simplify";
 import {
   buildMonthSeries,
   computeOverview,
@@ -64,12 +63,12 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
     (r) => (!year || r.startedAt.startsWith(year)) && (sport === "all" || r.sport === sport)
   );
   const explore = explorationStats(filteredCards);
-  // 概览地图只画轮廓：完整点集（约 6.6 万个点）塞进 RSC payload 会把 HTML 撑到 3.8MB，
-  // 抽稀 + 只留经纬度后体积降到十分之一，视觉上看不出差别。
+  // 概览地图只画轮廓：把 polyline 字符串原样交给客户端解码，
+  // 服务端不做 JSON.parse、也不逐点抽稀（免费版 10ms CPU 配额）。
   const mapRoutes = filteredCards.map((r) => ({
     slug: r.slug,
     sport: r.sport,
-    points: overviewPoints(r.points),
+    outline: r.outline,
   }));
 
   const cycling = list.filter((a) => a.sport === "cycling");

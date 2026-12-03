@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { TrackExplorer, type TrackListItem } from "@/components/tracks/TrackExplorer";
 import { listCardsCached, listSummariesCached } from "@/lib/db";
-import { overviewPoints } from "@/lib/map/simplify";
 import { isPlaceholderLocation, type RouteRegion } from "@/lib/geo/regions";
-import { compactPreview } from "@/lib/map/preview";
 import type { Sport } from "@/lib/types";
 
 export const metadata: Metadata = {
@@ -73,10 +71,10 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
     );
 
   const slugs = new Set(list.map(({ activity }) => activity.slug));
-  // 和首页一样只送轮廓：完整点集会让这一页的 HTML 到 5MB 以上。
+  // 和首页一样只送 polyline 轮廓，客户端解码；服务端零解析。
   const mapRoutes = cards
     .filter((card) => slugs.has(card.slug))
-    .map((card) => ({ slug: card.slug, sport: card.sport, points: overviewPoints(card.points) }));
+    .map((card) => ({ slug: card.slug, sport: card.sport, outline: card.outline }));
 
   const items: TrackListItem[] = list.map(({ activity, region, location }) => ({
     slug: activity.slug,
@@ -91,7 +89,8 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
     maxSpeedKmh: activity.maxSpeedKmh,
     avgHr: activity.avgHr,
     maxHr: activity.maxHr,
-    preview: compactPreview(activity.preview),
+    // preview 列在导入时就已经压成紧凑路径，读取侧不再正则重排
+    preview: activity.preview,
   }));
 
   const totalKm = list.reduce((s, row) => s + row.activity.distanceKm, 0);

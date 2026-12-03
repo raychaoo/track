@@ -20,7 +20,12 @@ export interface GpxPreview {
   location: string | null;
   points: TrackPoint[];
   bounds: RouteBounds;
+  /** 列表缩略图路径（≤160 点、整数坐标） */
   preview: string;
+  /** 列表地图轮廓，polyline 编码（30m 间距 / ≤300 点） */
+  outline: string;
+  /** 100m 探索网格，base64(Int32 对) */
+  cells: string;
   /** 1/5/10km 分段，导入时算好（详情页只解码） */
   splits: EncodedSplits;
   /** Z1–Z5 各区间秒数 */
@@ -44,6 +49,12 @@ export interface ImportPayload {
   splits?: EncodedSplits;
   /** 浏览器里算好的 Z1–Z5 区间秒数 */
   hrZones?: number[];
+  /** 列表缩略图路径（紧凑版） */
+  preview?: string;
+  /** 列表地图轮廓，polyline 编码 */
+  outline?: string;
+  /** 100m 探索网格，base64(Int32 对) */
+  cells?: string;
   /** 浏览器里算好的省份 / 城市归属，服务端只负责存 */
   region?: RouteRegion | null;
   /** 原始经纬度（与源数据一致，不抽稀），列表页地图用 */

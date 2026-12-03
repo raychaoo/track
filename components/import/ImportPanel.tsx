@@ -276,8 +276,10 @@ export function ImportPanel() {
       hrZones: preview.hrZones,
       // 在浏览器里算：城市边界数据随导入页一起加载，服务端零开销
       region: describeRoute(preview.points),
-      // 原始经纬度，不做抽稀：落库的几何要和源文件对得上
-      overview: preview.points.map((point) => [point[0], point[1]] as [number, number]),
+      // 列表页的三份紧凑几何，也在浏览器里算好（服务端零解析）
+      preview: preview.preview,
+      outline: preview.outline,
+      cells: preview.cells,
       // 用户选择并入已有路线组时才带 group，否则服务端新建一组
       routeGroup: match && joinGroup ? match.group : null,
       gpxCreator: preview.creator,

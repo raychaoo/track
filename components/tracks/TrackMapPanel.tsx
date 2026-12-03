@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
-import { TrackMap, type MapRoute, type PlaybackState } from "@/components/map/TrackMap";
+import { TrackMap, type MapRouteWithPoints, type PlaybackState } from "@/components/map/TrackMap";
 import { ELE_STOPS, HR_STOPS, SPEED_STOPS, rangeOf, valueSeries, type ColorMode } from "@/lib/map/color";
 import { formatClock } from "@/lib/format";
 
@@ -14,8 +14,8 @@ const MODES: { value: ColorMode; label: string }[] = [
 ];
 
 interface Props {
-  route: MapRoute;
-  ghost?: { route: MapRoute; label: string } | null;
+  route: MapRouteWithPoints;
+  ghost?: { route: MapRouteWithPoints; label: string } | null;
   zoomControls?: boolean;
 }
 

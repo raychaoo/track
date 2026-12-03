@@ -1,5 +1,12 @@
 import type { Activity, ActivitySummary, TrackPoint } from "@/lib/types";
-import { rowToActivity, parseRegion, rowToSummary, type ActivityRow, type PhotoRow } from "./map";
+import {
+  rowToActivity,
+  parseRegion,
+  parseSeconds,
+  rowToSummary,
+  type ActivityRow,
+  type PhotoRow,
+} from "./map";
 import type { ActivityStore, RouteCard, RouteHead, RouteSummary } from "./store";
 
 /* 只声明用到的 D1 子集，免得为了运行时类型再拖一个 workers-types 依赖 */
@@ -29,7 +36,8 @@ interface CardRow {
   point_count: number | null;
   hr_zones_json: string | null;
   region_json: string | null;
-  overview_json: string | null;
+  outline: string | null;
+  cells: string | null;
 }
 
 interface HeadRow {
@@ -103,14 +111,16 @@ export function createD1Store(db: D1Database): ActivityStore {
     },
 
     /**
-     * 列表页专用：只取导入时算好的抽稀几何与派生字段。
-     * 不碰 route_json（那是 30 倍体积，解析本身也要 10~20ms CPU）。
+     * 列表页专用：只取导入时算好的派生字段。
+     *
+     * 几何是两段编码字符串（outline / cells），Worker 只做字符串拷贝，
+     * 既不 JSON.parse 也不逐点抽稀 —— 这是免费版 10ms CPU 配额下唯一活路。
      */
     async listCards(): Promise<RouteCard[]> {
       const { results } = await db
         .prepare(
           `SELECT slug, sport, title, started_at, distance_km, duration_sec,
-                  point_count, region_json, overview_json, hr_zones_json
+                  point_count, region_json, hr_zones_json, outline, cells
              FROM activities ORDER BY started_at DESC`
         )
         .all<CardRow>();
@@ -123,9 +133,10 @@ export function createD1Store(db: D1Database): ActivityStore {
         distanceKm: r.distance_km,
         durationSec: r.duration_sec,
         pointCount: r.point_count ?? 0,
-        hrZoneSeconds: safeParse(r.hr_zones_json, [] as number[]),
+        hrZoneSeconds: parseSeconds(r.hr_zones_json),
         region: parseRegion(r.region_json),
-        points: safeParse(r.overview_json, [] as TrackPoint[]),
+        outline: r.outline ?? "",
+        cells: r.cells ?? "",
       }));
     },
 
