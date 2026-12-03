@@ -1,0 +1,14 @@
+# Cloudflare Workers 静态资源的响应头规则（构建时随 public/ 一起拷进 .open-next/assets）。
+# 默认响应头是 `Cache-Control: public, max-age=0, must-revalidate`，
+# 于是每次打开页面，浏览器都要为 11 个带内容哈希的 chunk 各发一次 304 校验请求；
+# 在跨境高延迟链路上 11 个 RTT 就是一两秒的纯等待。
+# 这些文件名里已经带了内容哈希，内容变了文件名就会变，可以放心长缓存。
+#
+# 注意：Cloudflare 的规则是「多条命中会追加 header 而不是覆盖」，
+# 所以这些规则必须保持互不重叠，且不要再用 /* 统一写 Cache-Control。
+
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
