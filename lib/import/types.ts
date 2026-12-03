@@ -18,7 +18,10 @@ export interface GpxPreview {
   metadataTime: string | null;
   /** 由轨迹点反查的省份 / 途经城市，用于预填“活动地点” */
   location: string | null;
+  /** 全量点（浏览器内存里；确认导入时单独 gzip 成 multipart 字段） */
   points: TrackPoint[];
+  /** 96 点等距签名，同路线匹配用（不再把上万点传给服务端） */
+  routeSig: [number, number][];
   bounds: RouteBounds;
   /** 列表缩略图路径（≤160 点、整数坐标） */
   preview: string;
@@ -30,21 +33,28 @@ export interface GpxPreview {
   splits: EncodedSplits;
   /** Z1–Z5 各区间秒数 */
   hrZones: number[];
-  /** 抽稀后真正写库的点数 */
+  /** 全量点数 */
   pointCount: number;
   /** 原始 GPX 里的 trkpt 数量，用于描述文案 */
   rawPointCount: number;
   stats: GpxStats;
 }
 
-/** `POST /api/activities/import` 的确认载荷 */
+/** `POST /api/activities/import` 的确认载荷（点集走独立的 points 字段） */
 export interface ImportPayload {
   title: string;
   sport: Sport;
   location: string | null;
   startedAt: string;
   notes: string | null;
-  points: TrackPoint[];
+  /** 浏览器里算好的统计；服务端只校验，不重算 */
+  stats: GpxStats;
+  /** 全量点数，与上传的 points 对象一致 */
+  pointCount: number;
+  /** 点集包围盒，室内活动为 null */
+  bounds: RouteBounds | null;
+  /** 96 点签名，落 route_sig_json */
+  routeSig?: [number, number][];
   /** 浏览器里算好的 1/5/10km 分段（服务端只校验，不重算） */
   splits?: EncodedSplits;
   /** 浏览器里算好的 Z1–Z5 区间秒数 */
@@ -57,8 +67,6 @@ export interface ImportPayload {
   cells?: string;
   /** 浏览器里算好的省份 / 城市归属，服务端只负责存 */
   region?: RouteRegion | null;
-  /** 原始经纬度（与源数据一致，不抽稀），列表页地图用 */
-  overview?: [number, number][];
   /** 用户在导入页选择的路线组；null 表示新建一组 */
   routeGroup?: string | null;
   gpxCreator?: string | null;
@@ -78,4 +86,6 @@ export interface ImportConfirmResult {
   photo: ImportPhotoResult;
   /** 原始 GPX 是否成功留档（没绑定 R2 时为 false，导出会退回重建） */
   gpxSource?: boolean;
+  /** 全量点是否成功写入 R2（失败会回滚整次导入） */
+  pointsStored?: boolean;
 }

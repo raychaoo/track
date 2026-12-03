@@ -26,6 +26,18 @@ const SUMMARY_COLUMNS = `id, slug, title, sport, started_at, location, distance_
   max_speed_kmh, avg_hr, max_hr, calories, source, notes, preview, region_json,
   (SELECT COUNT(*) FROM activity_photos p WHERE p.activity_id = activities.id) AS photo_count`;
 
+/**
+ * 详情页只读这些小字段。刻意不 SELECT *：那一行里还躺着 route_json（单条 30KB+），
+ * D1 序列化它、Worker 反序列化它，全靠这一列白烧 CPU。
+ */
+const DETAIL_COLUMNS = `id, slug, title, sport, started_at, ended_at, location,
+  distance_km, duration_sec, elapsed_sec, elevation_gain_m, descent_m,
+  max_altitude_m, min_altitude_m, avg_speed_kmh, max_speed_kmh, avg_hr, max_hr,
+  avg_temp_c, min_temp_c, max_temp_c, avg_cadence, max_cadence, avg_power,
+  max_power, gpx_creator, gpx_name, gpx_type, calories, source, notes,
+  bounds_json, preview, region_json, route_group, points_key,
+  splits_json, hr_zones_json`;
+
 interface CardRow {
   slug: string;
   sport: string;
@@ -66,7 +78,7 @@ export function createD1Store(db: D1Database): ActivityStore {
 
     async getBySlug(slug: string): Promise<Activity | null> {
       const row = await db
-        .prepare(`SELECT * FROM activities WHERE slug = ?`)
+        .prepare(`SELECT ${DETAIL_COLUMNS} FROM activities WHERE slug = ?`)
         .bind(slug)
         .first<ActivityRow>();
       if (!row) return null;
@@ -79,6 +91,11 @@ export function createD1Store(db: D1Database): ActivityStore {
         .bind(row.id)
         .all<PhotoRow>();
       return rowToActivity(row, photos);
+    },
+
+    /** 全量点在 R2：D1 里只留 key，这里永远返回 null，由 lib/gpx/points.ts 负责 */
+    async getPoints(): Promise<TrackPoint[] | null> {
+      return null;
     },
 
     async listRoutes(): Promise<RouteSummary[]> {

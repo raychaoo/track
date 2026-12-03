@@ -44,6 +44,8 @@ export interface ActivityRow {
   preview: string;
   region_json?: string | null;
   route_group?: string | null;
+  /** 全量点在 R2 的 key；为空表示没留存（室内活动 / 老数据） */
+  points_key?: string | null;
   /** 导入时预计算的分段（紧凑数组）与心率区间秒数 */
   splits_json?: string | null;
   hr_zones_json?: string | null;
@@ -111,20 +113,6 @@ export function rowToSummary(row: ActivityRow): ActivitySummary {
 }
 
 export function rowToActivity(row: ActivityRow, photoRows: PhotoRow[] = []): Activity {
-  let points: TrackPoint[] = [];
-  let bounds: RouteBounds | null = null;
-  try {
-    points = JSON.parse(row.route_json) as TrackPoint[];
-    bounds = JSON.parse(row.bounds_json) as RouteBounds | null;
-  } catch {
-    /* 轨迹坏了也不该让详情页 500，降级成空路线 */
-  }
-  // 室内活动没有轨迹点，边界一律视为无，避免地图缩放到 0,0
-  if (!Array.isArray(points) || !points.length) {
-    points = [];
-    bounds = null;
-  }
-  if (!bounds || typeof bounds.minLat !== "number") bounds = null;
   const photos: Photo[] = photoRows.map((p) => ({
     id: p.id,
     key: p.r2_key,
@@ -135,12 +123,26 @@ export function rowToActivity(row: ActivityRow, photoRows: PhotoRow[] = []): Act
   }));
   return {
     ...rowToSummary(row),
-    route: { points, bounds, preview: row.preview },
+    // 详情页不再携带点集：几何在浏览器里按 points_key 从 R2 取
+    route: { bounds: parseBounds(row.bounds_json), preview: row.preview },
+    hasPoints: Boolean(row.points_key),
     // 分段 / 区间都是导入时算好的，这里只解码，不再逐点遍历
     splits: decodeSplits(parseSplits(row.splits_json)),
     hrZoneSeconds: parseSeconds(row.hr_zones_json),
     photos,
   };
+}
+
+/** 室内活动没有轨迹点，边界一律视为无，避免地图缩放到 0,0 */
+export function parseBounds(raw: string | null | undefined): RouteBounds | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as RouteBounds | null;
+    if (!parsed || typeof parsed.minLat !== "number") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 function parseSplits(raw: string | null | undefined): EncodedSplits | null {

@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import type { GpxStats } from "@/lib/gpx/parse";
 import { buildGpxPreview } from "@/lib/gpx/preview";
+import { encodePoints } from "@/lib/gpx/points-format";
 import { formatTime } from "@/lib/format";
 import { describeRoute } from "@/lib/geo/regions";
 import type { GpxPreview, ImportConfirmResult } from "@/lib/import/types";
@@ -93,6 +94,14 @@ function withDate(startedAt: string, date: string): string {
   if (!date) return startedAt;
   const rest = startedAt.slice(10);
   return rest.startsWith("T") ? `${date}${rest}` : `${date}T08:00:00+08:00`;
+}
+
+/** 上传前把全量点 gzip 掉：20 万点的 JSON 也能压到 1MB 出头 */
+async function gzipJson(text: string): Promise<Blob> {
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
+  return new Blob([await new Response(stream).arrayBuffer()], {
+    type: "application/octet-stream",
+  });
 }
 
 function speed(value: number | null): string {
@@ -197,7 +206,7 @@ export function ImportPanel() {
           body: JSON.stringify({
             sport: json.suggestedSport ?? "cycling",
             distanceKm: json.stats.distanceKm,
-            points: json.points,
+            sig: json.routeSig,
           }),
         });
         const matchJson = (await matchRes.json()) as {
@@ -264,14 +273,22 @@ export function ImportPanel() {
     setPhase("saving");
     setError(null);
 
+    const startedAt = withDate(preview.startedAt, form.date);
+    const previewStats = preview.stats;
     const payload = {
       title: form.title.trim(),
       sport: form.sport,
       location: form.location.trim() || null,
-      startedAt: withDate(preview.startedAt, form.date),
+      startedAt,
       notes: form.notes.trim() || null,
-      points: preview.points,
-      // 分段与心率区间在浏览器算好，服务端只做形状校验
+      // 统计 / 分段 / 区间 / 轮廓 / 网格全部在浏览器里算好，服务端只校验
+      stats: {
+        ...previewStats,
+        endedAt: previewStats.endedAt ? withDate(previewStats.endedAt, form.date) : null,
+      },
+      pointCount: preview.points.length,
+      bounds: preview.bounds,
+      routeSig: preview.routeSig,
       splits: preview.splits,
       hrZones: preview.hrZones,
       // 在浏览器里算：城市边界数据随导入页一起加载，服务端零开销
@@ -289,6 +306,8 @@ export function ImportPanel() {
 
     const body = new FormData();
     body.set("payload", JSON.stringify(payload));
+    // 全量点单独 gzip 上传：Worker 不解析、不复制，直接流式落 R2
+    body.set("points", await gzipJson(encodePoints(preview.points)), "points.json.gz");
     if (photo) body.set("photo", photo);
     // 原始文件一起上传，服务端落到 R2：以后「导出 GPX」直接返回这份，逐字节一致
     if (file) body.set("source", file);

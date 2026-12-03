@@ -4,21 +4,23 @@ import { notFound } from "next/navigation";
 import { Comments } from "@/components/comments/Comments";
 import { ActivityPhotos } from "@/components/tracks/ActivityPhotos";
 import { ActivitySwitcher } from "@/components/tracks/ActivitySwitcher";
+import { DetailMap } from "@/components/tracks/DetailMap";
+import { DetailProfile } from "@/components/tracks/DetailProfile";
 import { EditActivityButton } from "@/components/tracks/EditActivityButton";
 import { ExportDialog } from "@/components/tracks/ExportDialog";
+import { GhostCompare } from "@/components/tracks/GhostCompare";
 import { PosterDialog } from "@/components/tracks/PosterDialog";
-import { ProfileChart } from "@/components/tracks/ProfileChart";
 import { SplitsPanel } from "@/components/tracks/SplitsPanel";
-import { TrackMapPanel } from "@/components/tracks/TrackMapPanel";
+import { TrackPointsProvider } from "@/components/tracks/TrackPointsProvider";
 import { WeatherLine } from "@/components/tracks/WeatherLine";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { isAdmin } from "@/lib/auth/guard";
 import { getStore, listSummariesCached } from "@/lib/db";
 import { hrZonesFromSeconds } from "@/lib/data/insights";
-import { compareAtKm, type SameRouteMatch } from "@/lib/data/sameRoute";
+import type { SameRouteMatch } from "@/lib/data/sameRoute";
 import { formatSplitTime } from "@/lib/data/splits";
-import { describeRoute, isPlaceholderLocation } from "@/lib/geo/regions";
+import { isPlaceholderLocation } from "@/lib/geo/regions";
 import {
   formatClock,
   formatDate,
@@ -100,18 +102,19 @@ export default async function TrackPage({
       avgHr: head.avgHr,
     }));
 
+  // 幽灵对比只需要「哪一条、叫什么」，点集由客户端那一份 fetch 顺带取回来
   const ghostActivity = ghostSlug ? await store.getBySlug(ghostSlug) : null;
   const ghost = ghostActivity
     ? {
         slug: ghostActivity.slug,
         title: ghostActivity.title,
         sport: ghostActivity.sport,
-        startedAt: ghostActivity.startedAt,
-        distanceKm: ghostActivity.distanceKm,
-        points: ghostActivity.route.points,
+        label: `${ghostActivity.startedAt.slice(5, 10)} ${ghostActivity.title}`,
       }
     : null;
-  const compare = ghost ? compareAtKm(activity.route.points, ghost.points, 5) : [];
+  const ghostCompare = ghostActivity
+    ? { label: ghostActivity.startedAt.slice(5, 10), distanceKm: ghostActivity.distanceKm }
+    : null;
 
   // 分段与心率区间都是导入时算好的，这里只解码 —— 单请求少 4 次全量遍历
   const zones = hrZonesFromSeconds([activity.hrZoneSeconds]);
@@ -177,6 +180,7 @@ export default async function TrackPage({
   }));
 
   return (
+    <TrackPointsProvider slug={activity.slug} ghostSlug={ghost?.slug ?? null}>
     <div className="pt-5 max-sm:pt-4">
       <Link
         href="/tracks"
@@ -254,27 +258,11 @@ export default async function TrackPage({
           aria-label="轨迹地图"
           className="relative h-full min-h-[420px] overflow-hidden rounded-[28px] border border-border/80 shadow-[var(--shadow-card)] max-lg:min-h-[320px]"
         >
-          <TrackMapPanel
-            zoomControls
-            route={{
-              slug: activity.slug,
-              sport: activity.sport,
-              title: activity.title,
-              points: activity.route.points,
-            }}
-            ghost={
-              ghost
-                ? {
-                    route: {
-                      slug: ghost.slug,
-                      sport: ghost.sport,
-                      title: ghost.title,
-                      points: ghost.points,
-                    },
-                    label: `${ghost.startedAt.slice(5, 10)} ${ghost.title}`,
-                  }
-                : null
-            }
+          <DetailMap
+            slug={activity.slug}
+            sport={activity.sport}
+            title={activity.title}
+            ghost={ghost}
           />
         </section>
 
@@ -351,9 +339,7 @@ export default async function TrackPage({
       </div>
 
       <div className="mt-3.5">
-        <ProfileChart
-          key={activity.slug}
-          points={activity.route.points}
+        <DetailProfile
           distanceKm={activity.distanceKm}
           maxAltitude={activity.maxAltitudeM}
           avgHr={activity.avgHr}
@@ -444,50 +430,7 @@ export default async function TrackPage({
             </p>
           )}
 
-          {ghost && compare.length ? (
-            <div className="mt-3 border-t border-border/60 pt-3">
-              <div className="mb-2 flex items-baseline justify-between text-[10.5px] text-muted-foreground">
-                <span>每 5km 用时差（左 = 更快）</span>
-                <span>
-                  幽灵 {ghost.startedAt.slice(5, 10)} · {formatNumber(ghost.distanceKm, 1)} km
-                </span>
-              </div>
-              <ul className="flex max-w-[880px] flex-col gap-1">
-                {compare.slice(0, 10).map((mark) => {
-                  const delta = mark.deltaSec ?? 0;
-                  const width = Math.min(50, (Math.abs(delta) / 300) * 50);
-                  return (
-                    <li
-                      key={mark.km}
-                      className="grid grid-cols-[44px_minmax(0,1fr)_70px] items-center gap-2 text-[10.5px] tabular-nums"
-                    >
-                      <span className="text-muted-foreground">{mark.km} km</span>
-                      <span className="relative h-2 rounded-full bg-surface-3">
-                        <span className="absolute inset-y-0 left-1/2 w-px bg-border" />
-                        <span
-                          className="absolute inset-y-0 rounded-full"
-                          style={{
-                            width: `${width}%`,
-                            left: delta < 0 ? `${50 - width}%` : "50%",
-                            background: delta < 0 ? "var(--hiking)" : "var(--brand)",
-                          }}
-                        />
-                      </span>
-                      <span
-                        className={cn(
-                          "text-right font-semibold",
-                          delta < 0 ? "text-hiking" : "text-[var(--brand-ink)]"
-                        )}
-                      >
-                        {delta < 0 ? "−" : "+"}
-                        {formatSplitTime(Math.abs(delta))}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : null}
+          <GhostCompare ghost={ghostCompare} />
         </section>
         ) : null}
         </div>
@@ -495,5 +438,6 @@ export default async function TrackPage({
 
       <Comments term={activity.slug} />
     </div>
+    </TrackPointsProvider>
   );
 }

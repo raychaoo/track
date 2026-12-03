@@ -26,10 +26,9 @@ export interface RouteBounds {
 }
 
 export interface RouteData {
-  points: TrackPoint[];
   /** 无 GPS 的活动（动感单车、室内训练）没有边界，地图侧要按空轨迹降级 */
   bounds: RouteBounds | null;
-  /** 1024×1024 画布上的归一化折线，用于列表 / 卡片缩略图 */
+  /** 1024×1024 画布上的紧凑折线（≤160 点、整数坐标），列表与海报共用 */
   preview: string;
 }
 
@@ -104,6 +103,8 @@ export interface Activity {
   source: string;
   notes: string | null;
   route: RouteData;
+  /** 是否留存了全量点（R2 points_key）；没有时详情页只显示指标 */
+  hasPoints: boolean;
   /** 导入时算好的 1 / 5 / 10km 分段，详情页只解码不再逐点切分 */
   splits: SplitGroups;
   /** 导入时算好的各心率区间秒数（Z1–Z5） */
@@ -119,7 +120,7 @@ export interface Activity {
 /** 列表页用的轻量投影：不带轨迹点。 */
 export type ActivitySummary = Omit<
   Activity,
-  "route" | "photos" | "splits" | "hrZoneSeconds"
+  "route" | "photos" | "splits" | "hrZoneSeconds" | "hasPoints"
 > & {
   preview: string;
   photoCount: number;

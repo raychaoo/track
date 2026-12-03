@@ -1,14 +1,14 @@
 import { getD1 } from "@/lib/db/raw";
 import { SAME_ROUTE_THRESHOLD, trackSimilarity } from "@/lib/geo/similarity";
-import type { TrackPoint } from "@/lib/types";
 
 export const runtime = "nodejs";
 
 /**
  * 导入前查一下「这条轨迹像不像已有的某条路线」。
  *
- * 只读 96 点的签名（约 1.5KB/条，82 条合计 ~123KB），按运动类型 + 距离 ±25%
- * 先粗筛，再逐点算相似度。整个过程约 1-2ms CPU，不会碰到免费版的 10ms 上限。
+ * 浏览器传上来的是**已经重采样好的 96 点签名**（约 1.5KB），服务端只读
+ * `route_sig_json`（同样 96 点），按运动类型 + 距离 ±25% 粗筛后逐点比相似度。
+ * 整个过程约 1-2ms CPU，而且不再需要把上万点传过来 / 解析一遍。
  * 归组与否最终由用户在导入页决定，这里只给建议。
  */
 export async function POST(request: Request) {
@@ -18,7 +18,8 @@ export async function POST(request: Request) {
   interface MatchBody {
     sport?: string;
     distanceKm?: number;
-    points?: TrackPoint[];
+    /** 96 点等距签名 */
+    sig?: [number, number][];
   }
   let body: MatchBody | null = null;
   try {
@@ -27,10 +28,22 @@ export async function POST(request: Request) {
     return Response.json({ error: "请求不是合法 JSON" }, { status: 400 });
   }
 
-  const points = body?.points;
+  const sig = body?.sig;
   const sport = body?.sport;
-  const distanceKm = body?.distanceKm;
-  if (!Array.isArray(points) || points.length < 2 || !sport) {
+  const distanceKm = Number(body?.distanceKm);
+
+  if (!Array.isArray(sig) || sig.length < 2 || sig.length > 512 || !sport) {
+    return Response.json({ match: null });
+  }
+  if (
+    !sig.every(
+      (point) =>
+        Array.isArray(point) &&
+        point.length >= 2 &&
+        Number.isFinite(point[0]) &&
+        Number.isFinite(point[1])
+    )
+  ) {
     return Response.json({ match: null });
   }
 
@@ -49,20 +62,20 @@ export async function POST(request: Request) {
 
   const candidates = results.filter((row) => {
     if (row.sport !== sport) return false;
-    const base = Math.max(1, Number(distanceKm) || row.distance_km);
-    return Math.abs(row.distance_km - (Number(distanceKm) || row.distance_km)) / base <= 0.25;
+    const base = Number.isFinite(distanceKm) && distanceKm > 0 ? distanceKm : row.distance_km;
+    return Math.abs(row.distance_km - base) / Math.max(1, base) <= 0.25;
   });
 
   let best: { group: string; similarity: number } | null = null;
   for (const row of candidates) {
-    let sig: [number, number][] | null = null;
+    let candidate: [number, number][] | null = null;
     try {
-      sig = JSON.parse(row.route_sig_json);
+      candidate = JSON.parse(row.route_sig_json);
     } catch {
       continue;
     }
-    if (!sig?.length) continue;
-    const similarity = trackSimilarity(points, sig);
+    if (!candidate?.length) continue;
+    const similarity = trackSimilarity(sig, candidate);
     if (similarity >= SAME_ROUTE_THRESHOLD && (!best || similarity > best.similarity)) {
       best = { group: row.route_group, similarity };
     }

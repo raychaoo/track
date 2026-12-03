@@ -1,6 +1,7 @@
 import { guardAdmin } from "@/lib/auth/guard";
 import { getStore } from "@/lib/db";
 import { buildGpx } from "@/lib/gpx/build";
+import { readPoints } from "@/lib/gpx/points";
 import { openGpxSource } from "@/lib/gpx/source";
 
 export const dynamic = "force-dynamic";
@@ -15,8 +16,8 @@ const HEADERS_BASE = {
  * 单条导出 GPX —— 只给主理人。
  *
  * 首选 R2 里留存的原始文件：直接把这个流交给 Response，Worker 不做任何解析/复制，
- * 几 MB 的 GPX 对免费套餐的 CPU 配额几乎零成本；只有历史数据没有原文件时才读
- * D1 并按库内抽稀轨迹重建（X-Gpx-Source: rebuilt）。
+ * 几 MB 的 GPX 对免费套餐的 CPU 配额几乎零成本；没有原文件时读 R2 的全量点重建
+ * （X-Gpx-Source: rebuilt），时间轴用点自带的采样时刻。
  */
 export async function GET(
   _request: Request,
@@ -44,7 +45,13 @@ export async function GET(
     return Response.json({ error: "轨迹不存在" }, { status: 404 });
   }
 
-  return new Response(buildGpx(activity, { hr: true, time: true, fuzz: false }), {
+  // 优先 R2 全量点；本地开发 / 极端情况下退回 store 里的点
+  const points = (await readPoints(slug)) ?? (await store.getPoints(slug)) ?? [];
+  if (points.length < 2) {
+    return Response.json({ error: "没有可导出的轨迹点" }, { status: 404 });
+  }
+
+  return new Response(buildGpx(activity, points, { hr: true, time: true, fuzz: false }), {
     headers: {
       ...HEADERS_BASE,
       "Content-Disposition": `attachment; filename="${slug}.gpx"`,

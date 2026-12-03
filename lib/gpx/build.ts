@@ -1,11 +1,11 @@
-import type { Activity } from "@/lib/types";
+import type { Activity, TrackPoint } from "@/lib/types";
 
 /**
- * 用库里的抽稀轨迹重建 GPX。
+ * 用全量点重建 GPX。
  *
- * 只在「没有留存原始文件」的历史活动上兜底：时间轴按总时长均分近似还原，
- * 逐点字段（ele / hr / cad / atemp / power）原样写回。
- * 新导入的活动会走 R2 里的原文件，不会经过这里。
+ * 只在「没有留存原始文件」的活动上兜底（历史数据 / R2 里 original.gpx 丢了）。
+ * 与旧实现的区别：时间轴优先用点自带的 `sec`（源数据的真实采样时刻），
+ * 只有整条轨迹没有时间时，才退回「按总时长均分」的近似。
  */
 export interface BuildGpxOptions {
   hr: boolean;
@@ -22,8 +22,12 @@ function esc(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
-export function buildGpx(activity: Activity, opts: BuildGpxOptions): string {
-  let points = activity.route.points;
+export function buildGpx(
+  activity: Activity,
+  sourcePoints: TrackPoint[],
+  opts: BuildGpxOptions
+): string {
+  let points = sourcePoints;
   if (opts.fuzz && points.length > 4) {
     const total = points.at(-1)?.[4] ?? 0;
     const margin = 0.2; // 起终点各裁掉 200m
@@ -31,11 +35,12 @@ export function buildGpx(activity: Activity, opts: BuildGpxOptions): string {
       const km = point[4];
       return km !== null && km >= margin && km <= total - margin;
     });
-    if (points.length < 2) points = activity.route.points;
+    if (points.length < 2) points = sourcePoints;
   }
 
-  const start = new Date(activity.startedAt).getTime();
+  const startMs = Date.parse(activity.startedAt);
   const stepMs = points.length > 1 ? (activity.durationSec * 1000) / (points.length - 1) : 0;
+  const hasRealTime = points.some((point) => typeof point[5] === "number");
 
   const trkpts = points
     .map((point, index) => {
@@ -45,8 +50,10 @@ export function buildGpx(activity: Activity, opts: BuildGpxOptions): string {
       const temperature = point[8] ?? null;
       const parts = [`<trkpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}">`];
       if (ele !== null) parts.push(`<ele>${ele}</ele>`);
-      if (opts.time) {
-        parts.push(`<time>${new Date(start + stepMs * index).toISOString()}</time>`);
+      if (opts.time && Number.isFinite(startMs)) {
+        // 有 sec 用真实采样时刻，没有才按均分近似
+        const offset = hasRealTime && typeof point[5] === "number" ? point[5] * 1000 : stepMs * index;
+        parts.push(`<time>${new Date(startMs + offset).toISOString()}</time>`);
       }
       const trackPointExt: string[] = [];
       if (opts.hr && hr !== null) trackPointExt.push(`<gpxtpx:hr>${hr}</gpxtpx:hr>`);

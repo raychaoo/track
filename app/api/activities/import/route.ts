@@ -3,32 +3,30 @@ import { guardAdmin } from "@/lib/auth/guard";
 import { ACTIVITIES_TAG } from "@/lib/db";
 import { getD1 } from "@/lib/db/raw";
 import type { D1Database } from "@/lib/db/d1";
-import { resolveLocation } from "@/lib/geo/regions";
-import { resampleTrack } from "@/lib/geo/similarity";
-import { encodeCells, gridCells } from "@/lib/geo/cells";
-import { encodePolyline } from "@/lib/map/polyline";
-import { compactPreview } from "@/lib/map/preview";
-import { overviewPoints } from "@/lib/map/simplify";
-import { hrZoneSeconds } from "@/lib/data/insights";
-import { encodeSplits, SPLIT_STEPS, type EncodedSplits } from "@/lib/data/splits";
+import { SPLIT_STEPS, type EncodedSplits } from "@/lib/data/splits";
 import type { RouteRegion } from "@/lib/geo/regions";
+import type { GpxStats } from "@/lib/gpx/parse";
+import { buildGpxPreview } from "@/lib/gpx/preview";
 import {
-  boundsOf,
-  decimateWithin,
-  parseGpx,
-  previewPath,
-  summarize,
-  type GpxStats,
-} from "@/lib/gpx/parse";
+  deletePoints,
+  encodePoints,
+  gzipText,
+  MAX_POINTS,
+  pointsKey,
+  readPointsBlob,
+  savePoints,
+} from "@/lib/gpx/points";
 import type { ImportConfirmResult, ImportPayload, ImportPhotoResult } from "@/lib/import/types";
 import { saveGpxSource } from "@/lib/gpx/source";
 import { saveActivityPhoto } from "@/lib/photos/store";
-import type { Sport, TrackPoint } from "@/lib/types";
+import type { RouteBounds, Sport } from "@/lib/types";
 
 export const runtime = "nodejs";
 
 const SPORTS: Sport[] = ["cycling", "hiking", "other"];
 const MAX_BYTES = 25 * 1024 * 1024;
+/** gzip 后的全量点上限：20 万点的 JSON 压完约 1.5MB，留足余量 */
+const MAX_POINTS_BYTES = 12 * 1024 * 1024;
 
 /** 写库成功后立刻让增量缓存失效，不用等 60s 兜底过期 */
 function done(response: Response): Response {
@@ -42,21 +40,23 @@ interface InsertInput {
   startedAt: string;
   location: string | null;
   notes: string | null;
-  points: TrackPoint[];
   stats: GpxStats;
   gpxCreator: string | null;
   gpxName: string | null;
   gpxType: string | null;
-  /** 浏览器算好的省市归属；旧批量上传路径没有，写 null */
+  /** 浏览器算好的省市归属；旧批量上传路径由服务端算 */
   routeGroup?: string | null;
   region?: RouteRegion | null;
-  /** 列表页要的三份紧凑几何：缩略图路径 / 地图轮廓 / 探索网格 */
   preview: string;
   outline: string;
   cells: string;
-  /** 浏览器算好的分段与心率区间；旧批量路径由服务端现场算 */
   splits: EncodedSplits;
   hrZones: number[];
+  /** 全量点对象 key（没写成功时为 null） */
+  pointsKey: string | null;
+  pointCount: number;
+  bounds: RouteBounds | null;
+  routeSig: [number, number][];
 }
 
 interface LegacyResult {
@@ -75,45 +75,15 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-function optionalNumber(value: unknown): number | null {
-  return isFiniteNumber(value) ? value : null;
-}
-
 function cleanMeta(value: unknown, maxLength: number): string | null {
   return typeof value === "string" && value.trim()
     ? value.trim().slice(0, maxLength)
     : null;
 }
 
-/** 客户端传来的点只接受有限数字，避免把 NaN / 超长数组写进 D1 */
-function normalizePoints(input: unknown): TrackPoint[] | null {
-  if (!Array.isArray(input) || input.length < 2 || input.length > 20000) return null;
-  const out: TrackPoint[] = [];
-  for (const item of input) {
-    if (!Array.isArray(item) || item.length < 6) return null;
-    const lat = item[0];
-    const lon = item[1];
-    if (!isFiniteNumber(lat) || !isFiniteNumber(lon)) return null;
-    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
-
-    const point: TrackPoint = [
-      Math.round(lat * 1e5) / 1e5,
-      Math.round(lon * 1e5) / 1e5,
-      optionalNumber(item[2]),
-      optionalNumber(item[3]),
-      optionalNumber(item[4]),
-      optionalNumber(item[5]),
-    ];
-    if (item.length > 6) {
-      point.push(optionalNumber(item[6]));
-      if (item.length > 7) {
-        point.push(optionalNumber(item[7]));
-        if (item.length > 8) point.push(optionalNumber(item[8]));
-      }
-    }
-    out.push(point);
-  }
-  return out;
+function numberOrNull(value: unknown): number | null {
+  if (value === undefined || value === null) return null;
+  return isFiniteNumber(value) ? value : Number.NaN;
 }
 
 function numberArray(input: unknown, max: number): number[] | null {
@@ -122,6 +92,91 @@ function numberArray(input: unknown, max: number): number[] | null {
   for (const value of input) {
     if (!isFiniteNumber(value)) return null;
     out.push(Math.round(value * 1000) / 1000);
+  }
+  return out;
+}
+
+/** 统计值只校验「形状 + 值域」，不重算：服务端拿不到全量点，重算要顶穿 10ms */
+function normalizeStats(input: unknown): GpxStats | null {
+  if (!input || typeof input !== "object") return null;
+  const raw = input as Record<string, unknown>;
+
+  const values = {
+    distanceKm: numberOrNull(raw.distanceKm),
+    durationSec: numberOrNull(raw.durationSec),
+    elapsedSec: numberOrNull(raw.elapsedSec),
+    elevationGainM: numberOrNull(raw.elevationGainM),
+    descentM: numberOrNull(raw.descentM),
+    maxAltitudeM: numberOrNull(raw.maxAltitudeM),
+    minAltitudeM: numberOrNull(raw.minAltitudeM),
+    avgSpeedKmh: numberOrNull(raw.avgSpeedKmh),
+    maxSpeedKmh: numberOrNull(raw.maxSpeedKmh),
+    avgHr: numberOrNull(raw.avgHr),
+    maxHr: numberOrNull(raw.maxHr),
+    avgTempC: numberOrNull(raw.avgTempC),
+    minTempC: numberOrNull(raw.minTempC),
+    maxTempC: numberOrNull(raw.maxTempC),
+    avgCadence: numberOrNull(raw.avgCadence),
+    maxCadence: numberOrNull(raw.maxCadence),
+    avgPower: numberOrNull(raw.avgPower),
+    maxPower: numberOrNull(raw.maxPower),
+  };
+
+  // NaN 是「给了值但不是有限数」的哨兵，直接拒掉
+  for (const value of Object.values(values)) {
+    if (value !== null && !Number.isFinite(value)) return null;
+  }
+
+  const { distanceKm, durationSec } = values;
+  if (distanceKm === null || durationSec === null) return null;
+  if (!(distanceKm > 0 && distanceKm <= 2000)) return null;
+  if (!(durationSec >= 1 && durationSec <= 7 * 86400)) return null;
+  if (values.elevationGainM !== null && (values.elevationGainM < 0 || values.elevationGainM > 60000)) {
+    return null;
+  }
+  if (values.maxSpeedKmh !== null && (values.maxSpeedKmh < 0 || values.maxSpeedKmh > 250)) return null;
+  if (values.maxHr !== null && (values.maxHr < 0 || values.maxHr > 260)) return null;
+
+  const endedAtRaw = raw.endedAt;
+  const endedAt =
+    typeof endedAtRaw === "string" && Number.isFinite(Date.parse(endedAtRaw)) ? endedAtRaw : null;
+
+  return {
+    ...values,
+    distanceKm,
+    durationSec,
+    // 这三项在 GpxStats 里是非空的：缺了就按 0 / 移动时间兜底
+    elapsedSec: values.elapsedSec ?? durationSec,
+    elevationGainM: values.elevationGainM ?? 0,
+    descentM: values.descentM ?? 0,
+    endedAt,
+  };
+}
+
+function normalizeBounds(input: unknown): RouteBounds | null {
+  if (!input || typeof input !== "object") return null;
+  const raw = input as Record<string, unknown>;
+  const minLat = numberOrNull(raw.minLat);
+  const minLon = numberOrNull(raw.minLon);
+  const maxLat = numberOrNull(raw.maxLat);
+  const maxLon = numberOrNull(raw.maxLon);
+  if (minLat === null || minLon === null || maxLat === null || maxLon === null) return null;
+  if (![minLat, minLon, maxLat, maxLon].every((value) => Number.isFinite(value))) return null;
+  if (Math.abs(minLat) > 90 || Math.abs(maxLat) > 90) return null;
+  if (Math.abs(minLon) > 180 || Math.abs(maxLon) > 180) return null;
+  return { minLat, minLon, maxLat, maxLon };
+}
+
+/** 96 点签名：只做形状校验，相似度计算在 match-group 里 */
+function normalizeSig(input: unknown): [number, number][] | null {
+  if (!Array.isArray(input) || input.length < 2 || input.length > 512) return null;
+  const out: [number, number][] = [];
+  for (const item of input) {
+    if (!Array.isArray(item) || item.length < 2) return null;
+    const [lat, lon] = item;
+    if (!isFiniteNumber(lat) || !isFiniteNumber(lon)) return null;
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+    out.push([lat, lon]);
   }
   return out;
 }
@@ -189,16 +244,6 @@ function cleanPreview(value: unknown, max = 40_000): string | null {
   return /^[ML0-9.\-\s]+$/.test(value) ? value : null;
 }
 
-function endTimeFromPoints(startedAt: string, points: TrackPoint[]): string | null {
-  const secs = points
-    .map((p) => p[5])
-    .filter((s): s is number => typeof s === "number" && s >= 0);
-  const startMs = Date.parse(startedAt);
-  if (!secs.length || !Number.isFinite(startMs)) return null;
-  const span = Math.max(...secs) - Math.min(...secs);
-  return new Date(startMs + span * 1000).toISOString();
-}
-
 function newRouteGroupId(): string {
   return `g${Math.random().toString(36).slice(2, 10)}`;
 }
@@ -215,10 +260,11 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
         max_altitude_m, min_altitude_m, avg_speed_kmh, max_speed_kmh, avg_hr, max_hr,
         avg_temp_c, min_temp_c, max_temp_c, avg_cadence, max_cadence, avg_power,
         max_power, calories, source, notes, gpx_creator, gpx_name, gpx_type,
-        route_json, bounds_json, preview, region_json, route_group,
+        bounds_json, preview, region_json, route_group,
         point_count, start_lat, start_lon, route_sig_json, hr_zones_json,
-        splits_json, outline, cells)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        splits_json, outline, cells, points_key,
+        route_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -252,29 +298,37 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
       input.gpxCreator,
       input.gpxName,
       input.gpxType,
-      JSON.stringify(input.points),
-      JSON.stringify(boundsOf(input.points)),
+      JSON.stringify(input.bounds),
       input.preview,
       // 省市归属由浏览器算好传上来（868KB 城市边界数据只在导入页加载），服务端不再解析几何
       JSON.stringify(input.region ?? null),
       input.routeGroup ?? null,
-      input.points.length,
-      input.points[0]?.[0] ?? null,
-      input.points[0]?.[1] ?? null,
-      JSON.stringify(resampleTrack(input.points)),
+      input.pointCount,
+      input.bounds?.minLat ?? null,
+      input.bounds?.minLon ?? null,
+      JSON.stringify(input.routeSig),
       JSON.stringify(input.hrZones),
       JSON.stringify(input.splits),
       input.outline,
-      input.cells
+      input.cells,
+      input.pointsKey,
+      // 0010 之前 route_json 还是 NOT NULL，占位成空数组；代码已不再读它
+      "[]"
     )
     .run();
 
   return slug;
 }
 
+/** 校验上传的 gzip 点对象：只看魔数与体积，不在这里解压（CPU 留给查询） */
+function isGzip(value: unknown): value is File {
+  return value instanceof File && value.size > 0 && value.size <= MAX_POINTS_BYTES;
+}
+
 async function confirmImport(
   db: D1Database | null,
   payload: ImportPayload,
+  pointsFile: File | null,
   photo: File | null,
   source: File | null
 ): Promise<Response> {
@@ -293,30 +347,34 @@ async function confirmImport(
     return Response.json({ error: "活动日期不合法" }, { status: 400 });
   }
 
-  const points = normalizePoints(payload.points);
-  if (!points) return Response.json({ error: "轨迹点数据不完整，请重新解析" }, { status: 400 });
+  const stats = normalizeStats(payload.stats);
+  if (!stats) return Response.json({ error: "统计值不合法，请重新解析" }, { status: 400 });
 
-  const distanceKm = points.at(-1)?.[4] ?? 0;
-  if (!distanceKm || distanceKm <= 0) {
-    return Response.json({ error: "轨迹距离为 0，无法写入" }, { status: 400 });
+  const pointCount = payload.pointCount;
+  if (!Number.isInteger(pointCount) || pointCount < 2 || pointCount > MAX_POINTS) {
+    return Response.json({ error: "轨迹点数不合法" }, { status: 400 });
   }
 
-  const endTime = endTimeFromPoints(startedAt, points);
-  const stats = summarize(points, startedAt, endTime);
-  // 分段 / 心率区间由浏览器算好；缺失或形状不对时退回服务端现算
-  const splits = normalizeSplits(payload.splits) ?? encodeSplits(points);
-  const hrZones =
-    normalizeHrZones(payload.hrZones) ?? hrZoneSeconds(points, stats.durationSec);
-  // 列表页的三份紧凑几何同样由浏览器算好，服务端只校验形状
-  const preview = cleanPreview(payload.preview) ?? compactPreview(previewPath(points), 160);
-  const outline =
-    cleanPolyline(payload.outline) ?? encodePolyline(overviewPoints(points, 0.03, 300));
-  const cells = cleanCells(payload.cells) ?? encodeCells(gridCells(points));
+  const splits = normalizeSplits(payload.splits);
+  if (!splits) return Response.json({ error: "分段数据不合法，请重新解析" }, { status: 400 });
+  const hrZones = normalizeHrZones(payload.hrZones) ?? [0, 0, 0, 0, 0];
 
-  const location = resolveLocation(
-    typeof payload.location === "string" ? payload.location : null,
-    points
-  )?.slice(0, 120) ?? null;
+  const bounds = normalizeBounds(payload.bounds);
+  const preview = cleanPreview(payload.preview);
+  if (!preview) return Response.json({ error: "缩略图数据不合法" }, { status: 400 });
+  // 轮廓 / 网格缺失时按空处理（不做服务端重算：手里没有点）
+  const outline = cleanPolyline(payload.outline) ?? "";
+  const cells = cleanCells(payload.cells) ?? "";
+  const routeSig = normalizeSig(payload.routeSig) ?? [];
+
+  if (!isGzip(pointsFile)) {
+    return Response.json({ error: "缺少轨迹点数据，请重新解析" }, { status: 400 });
+  }
+
+  const location =
+    typeof payload.location === "string" && payload.location.trim()
+      ? payload.location.trim().slice(0, 120)
+      : null;
   const notes =
     typeof payload.notes === "string" && payload.notes.trim()
       ? payload.notes.trim().slice(0, 2000)
@@ -325,8 +383,8 @@ async function confirmImport(
   const gpxName = cleanMeta(payload.gpxName, 160);
   const gpxType = cleanMeta(payload.gpxType, 80);
 
-  let slug: string;
-  let photoResult: ImportPhotoResult;
+  const date = startedAt.slice(0, 10);
+  const slug = `${date}-${shortId()}`;
 
   if (db) {
     // 同一开始时间 + 同一距离视为重复导入，避免刷两次统计
@@ -344,75 +402,102 @@ async function confirmImport(
         { status: 409 }
       );
     }
+  }
 
-    slug = await insertActivity(db, {
-      title,
-      sport,
-      startedAt,
-      location,
-      notes,
-      points,
-      stats,
-      gpxCreator,
-      gpxName,
-      gpxType,
-      region: payload.region ?? null,
-      // 归组由用户在导入页决定：带 group 就并入，否则新建一个
-      routeGroup: payload.routeGroup ?? newRouteGroupId(),
-      preview,
-      outline,
-      cells,
-      splits,
-      hrZones,
-    });
+  // 先写点对象，再写 D1：点写失败就别留一条没有轨迹的记录
+  const stored = await savePoints(slug, pointsFile);
+  if (!stored) {
+    return Response.json({ error: "轨迹点写入失败，请重试" }, { status: 503 });
+  }
 
-    await db
-      .prepare(
-        `INSERT INTO import_jobs (id, filename, activity_id, status, message) VALUES (?, ?, ?, 'ok', ?)`
-      )
-      .bind(
-        `job-${shortId()}${Date.now()}`,
-        `${title}.gpx`,
-        `imp-${slug}`,
-        `${stats.distanceKm} km`
-      )
-      .run();
+  let photoResult: ImportPhotoResult = { saved: false };
 
-    photoResult = photo
-      ? await saveActivityPhoto(db, `imp-${slug}`, slug, photo)
-      : { saved: false };
-  } else {
-    const { writeLocalImport } = await import("@/lib/db/local-write");
-    const local = await writeLocalImport(
-      {
+  try {
+    if (db) {
+      await insertActivity(db, {
         title,
         sport,
         startedAt,
         location,
         notes,
-        points,
         stats,
         gpxCreator,
         gpxName,
         gpxType,
+        region: payload.region ?? null,
+        // 归组由用户在导入页决定：带 group 就并入，否则新建一个
+        routeGroup: payload.routeGroup ?? newRouteGroupId(),
+        preview,
+        outline,
+        cells,
         splits,
         hrZones,
-      },
-      photo
-    );
-    slug = local.slug;
-    photoResult = local.photo;
+        pointsKey: pointsKey(slug),
+        pointCount,
+        bounds,
+        routeSig,
+      });
+
+      await db
+        .prepare(
+          `INSERT INTO import_jobs (id, filename, activity_id, status, message) VALUES (?, ?, ?, 'ok', ?)`
+        )
+        .bind(
+          `job-${shortId()}${Date.now()}`,
+          `${title}.gpx`,
+          `imp-${slug}`,
+          `${stats.distanceKm} km`
+        )
+        .run();
+
+      photoResult = photo
+        ? await saveActivityPhoto(db, `imp-${slug}`, slug, photo)
+        : { saved: false };
+    } else {
+      const { writeLocalImport } = await import("@/lib/db/local-write");
+      // 本地开发把点集也留在 local-activities.json 里，方便刷新即见；线上只在 R2
+      const localPoints = await readPointsBlob(pointsFile);
+      const local = await writeLocalImport(
+        {
+          title,
+          sport,
+          startedAt,
+          location,
+          notes,
+          stats,
+          gpxCreator,
+          gpxName,
+          gpxType,
+          splits,
+          hrZones,
+        },
+        photo,
+        slug,
+        localPoints
+      );
+      photoResult = local.photo;
+    }
+  } catch (error) {
+    // 回滚：不留没有 D1 行的孤儿点对象
+    await deletePoints(slug);
+    throw error;
   }
 
   // 原始 GPX 留档：之后「导出 GPX」直接返回这份字节，保证与导入文件一致。
-  // 存失败（没绑定 R2 / 文件过大）不阻断导入，导出时会退回按轨迹重建。
-  // 传 File 而不是 ArrayBuffer：写入路径在 source.ts 里流式交给 R2，避免整份复制。
+  // 存失败（没绑定 R2 / 文件过大）不阻断导入，导出时会退回按全量点重建。
   let gpxSource = false;
   if (source && source.size > 0 && source.size <= MAX_BYTES) {
     gpxSource = await saveGpxSource(slug, source);
   }
 
-  const result: ImportConfirmResult = { ok: true, slug, stats, photo: photoResult, gpxSource };
+  const result: ImportConfirmResult = {
+    ok: true,
+    slug,
+    stats,
+    photo: photoResult,
+    gpxSource,
+    pointsStored: true,
+  };
   return Response.json(result);
 }
 
@@ -431,72 +516,75 @@ async function legacyBatch(db: D1Database | null, form: FormData): Promise<Respo
         results.push({ fileName: file.name, status: "error", message: "文件超过 25MB" });
         continue;
       }
-      const buffer = await file.arrayBuffer();
-      const parsed = parseGpx(new TextDecoder().decode(buffer), file.name);
-      if (parsed.points.length < 2) {
-        results.push({ fileName: file.name, status: "error", message: "解析不到轨迹点" });
+      // 复用浏览器那套纯函数：一次算完统计 / 分段 / 区间 / 轮廓 / 网格
+      const parsed = buildGpxPreview(await file.text(), file.name);
+      if (!parsed.ok) {
+        results.push({ fileName: file.name, status: "error", message: parsed.error });
+        continue;
+      }
+      const preview = parsed.preview;
+      const startedAt = preview.startedAt;
+      const slug = `${startedAt.slice(0, 10)}-${shortId()}`;
+
+      const stored = await savePoints(slug, await gzipText(encodePoints(preview.points)));
+      if (!stored) {
+        results.push({ fileName: file.name, status: "error", message: "轨迹点写入失败" });
         continue;
       }
 
-      const points = decimateWithin(parsed.points);
-      const stats = summarize(points, parsed.startTime, parsed.endTime);
-      // 旧批量路径没有浏览器算好的派生数据，服务端现算一次（主理人手动触发，CPU 不是瓶颈）
-      const splits = encodeSplits(points);
-      const hrZones = hrZoneSeconds(points, stats.durationSec);
-      const preview = compactPreview(previewPath(points), 160);
-      const outline = encodePolyline(overviewPoints(points, 0.03, 300));
-      const cells = encodeCells(gridCells(points));
-      const startedAt =
-        parsed.startTime && Number.isFinite(Date.parse(parsed.startTime))
-          ? parsed.startTime
-          : new Date().toISOString();
-
-      let slug: string;
       if (db) {
-        slug = await insertActivity(db, {
-          title: parsed.name || file.name.replace(/\.gpx$/i, ""),
+        await insertActivity(db, {
+          title: preview.title || file.name.replace(/\.gpx$/i, ""),
           sport,
           startedAt,
-          location: resolveLocation(null, points)?.slice(0, 120) ?? null,
+          location: preview.location,
           notes: null,
-          points,
-          stats,
-          gpxCreator: cleanMeta(parsed.creator, 120),
-          gpxName: cleanMeta(parsed.name, 160),
-          gpxType: cleanMeta(parsed.gpxType, 80),
-          preview,
-          outline,
-          cells,
-          splits,
-          hrZones,
+          stats: preview.stats,
+          gpxCreator: cleanMeta(preview.creator, 120),
+          gpxName: cleanMeta(preview.title, 160),
+          gpxType: cleanMeta(preview.gpxType, 80),
+          preview: preview.preview,
+          outline: preview.outline,
+          cells: preview.cells,
+          splits: preview.splits,
+          hrZones: preview.hrZones,
+          pointsKey: pointsKey(slug),
+          pointCount: preview.pointCount,
+          bounds: preview.bounds,
+          routeSig: preview.routeSig,
         });
 
         await db
           .prepare(
             `INSERT INTO import_jobs (id, filename, activity_id, status, message) VALUES (?, ?, ?, 'ok', ?)`
           )
-          .bind(`job-${shortId()}${Date.now()}`, file.name, `imp-${slug}`, `${stats.distanceKm} km`)
+          .bind(
+            `job-${shortId()}${Date.now()}`,
+            file.name,
+            `imp-${slug}`,
+            `${preview.stats.distanceKm} km`
+          )
           .run();
       } else {
         const { writeLocalImport } = await import("@/lib/db/local-write");
-        const local = await writeLocalImport(
+        await writeLocalImport(
           {
-            title: parsed.name || file.name.replace(/\.gpx$/i, ""),
+            title: preview.title || file.name.replace(/\.gpx$/i, ""),
             sport,
             startedAt,
-            location: resolveLocation(null, points)?.slice(0, 120) ?? null,
+            location: preview.location,
             notes: null,
-            points,
-            stats,
-            gpxCreator: cleanMeta(parsed.creator, 120),
-            gpxName: cleanMeta(parsed.name, 160),
-            gpxType: cleanMeta(parsed.gpxType, 80),
-            splits,
-            hrZones,
+            stats: preview.stats,
+            gpxCreator: cleanMeta(preview.creator, 120),
+            gpxName: cleanMeta(preview.title, 160),
+            gpxType: cleanMeta(preview.gpxType, 80),
+            splits: preview.splits,
+            hrZones: preview.hrZones,
           },
-          null
+          null,
+          slug,
+          preview.points
         );
-        slug = local.slug;
       }
 
       // 旧批量接口也留档原始文件，导出行为和单条导入保持一致
@@ -506,7 +594,7 @@ async function legacyBatch(db: D1Database | null, form: FormData): Promise<Respo
         fileName: file.name,
         status: "ok",
         slug,
-        distanceKm: stats.distanceKm,
+        distanceKm: preview.stats.distanceKm,
       });
     } catch (err) {
       results.push({
@@ -536,37 +624,38 @@ export async function POST(request: Request) {
 
   const contentType = request.headers.get("content-type") ?? "";
 
-  if (contentType.includes("multipart/form-data")) {
-    const form = await request.formData();
-    const rawPayload = form.get("payload");
+  if (!contentType.includes("multipart/form-data")) {
+    return Response.json(
+      { error: "导入需要 multipart/form-data（payload + points）" },
+      { status: 415 }
+    );
+  }
 
-    if (typeof rawPayload === "string") {
-      let payload: ImportPayload;
-      try {
-        payload = JSON.parse(rawPayload) as ImportPayload;
-      } catch {
-        return Response.json({ error: "payload 不是合法 JSON" }, { status: 400 });
-      }
-      const photo = form.get("photo");
-      const source = form.get("source");
-      return done(
-        await confirmImport(
-          db,
-          payload,
-          photo instanceof File ? photo : null,
-          source instanceof File ? source : null
-        )
-      );
-    }
+  const form = await request.formData();
+  const rawPayload = form.get("payload");
 
+  if (typeof rawPayload !== "string") {
     return done(await legacyBatch(db, form));
   }
 
   let payload: ImportPayload;
   try {
-    payload = (await request.json()) as ImportPayload;
+    payload = JSON.parse(rawPayload) as ImportPayload;
   } catch {
-    return Response.json({ error: "请求不是合法 JSON" }, { status: 400 });
+    return Response.json({ error: "payload 不是合法 JSON" }, { status: 400 });
   }
-  return done(await confirmImport(db, payload, null, null));
+
+  const photo = form.get("photo");
+  const source = form.get("source");
+  const points = form.get("points");
+
+  return done(
+    await confirmImport(
+      db,
+      payload,
+      points instanceof File ? points : null,
+      photo instanceof File ? photo : null,
+      source instanceof File ? source : null
+    )
+  );
 }

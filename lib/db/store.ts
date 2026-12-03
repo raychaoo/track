@@ -1,10 +1,12 @@
-import type { Activity, ActivitySummary, TrackPoint } from "@/lib/types";
+import type { Activity, ActivitySummary, RouteBounds, TrackPoint } from "@/lib/types";
 
 export interface ActivityStore {
   /** 摘要列表（不含轨迹点），按开始时间倒序 */
   listSummaries(): Promise<ActivitySummary[]>;
-  /** 单条活动（含轨迹），用于详情页 */
+  /** 单条活动（含派生字段），用于详情页；不含轨迹点 */
   getBySlug(slug: string): Promise<Activity | null>;
+  /** 全量点只在开发态可用（生产走 R2，见 lib/gpx/points.ts） */
+  getPoints(slug: string): Promise<TrackPoint[] | null>;
   /** 地图 / 探索度只需要 slug / sport / 点集 */
   listRoutes(): Promise<RouteSummary[]>;
   /** 列表页用的轻量投影：只带抽稀几何与派生字段，不读 route_json */
@@ -22,8 +24,8 @@ export interface RouteSummary {
   startedAt: string;
   distanceKm: number;
   durationSec: number;
-  points: Activity["route"]["points"];
-  bounds: Activity["route"]["bounds"];
+  points: TrackPoint[];
+  bounds: RouteBounds | null;
 }
 
 /** 导入时算好的列表投影 */

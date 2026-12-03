@@ -37,6 +37,8 @@ data/uploads/
 .strava-raw/
 data/gpx/
 data/photos/
+# 全量点落盘（线上在 R2；本地开发写这里，可由脚本重新生成）
+data/points/
 data/ids.txt
 
 # os / editor

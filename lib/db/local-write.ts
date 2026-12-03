@@ -2,8 +2,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { boundsOf, previewPath, type GpxStats } from "@/lib/gpx/parse";
 import { decodeSplits, type EncodedSplits } from "@/lib/data/splits";
+import { compactPreview } from "@/lib/map/preview";
 import { isAllowedImage } from "@/lib/photos/allowed";
-import type { Activity, Photo, Sport, TrackPoint } from "@/lib/types";
+import type { Activity, Photo, RouteBounds, Sport, TrackPoint } from "@/lib/types";
 
 /**
  * 本地 next dev 没有 D1 / R2 binding 时的兜底写路径。
@@ -15,8 +16,19 @@ const FILE = path.join(DATA_DIR, "local-activities.json");
 const PHOTOS_FILE = path.join(DATA_DIR, "local-photos.json");
 const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
 
+/** 本地文件保留完整点集（线上这部分在 R2，见 lib/gpx/points.ts） */
+interface StoredRoute {
+  points: TrackPoint[];
+  bounds: RouteBounds | null;
+  preview: string;
+}
+
+interface StoredActivity extends Omit<Activity, "route" | "hasPoints"> {
+  route: StoredRoute;
+}
+
 interface LocalFile {
-  activities?: Activity[];
+  activities?: StoredActivity[];
 }
 
 type LocalPhotoMap = Record<string, Photo[]>;
@@ -27,7 +39,6 @@ export interface LocalWriteInput {
   startedAt: string;
   location: string | null;
   notes: string | null;
-  points: TrackPoint[];
   stats: GpxStats;
   gpxCreator: string | null;
   gpxName: string | null;
@@ -41,7 +52,7 @@ export interface LocalWriteResult {
   photo: { saved: boolean; message?: string };
 }
 
-async function readFile(): Promise<Activity[]> {
+async function readFile(): Promise<StoredActivity[]> {
   try {
     const raw = await fs.readFile(FILE, "utf8");
     const parsed = JSON.parse(raw) as LocalFile;
@@ -51,7 +62,7 @@ async function readFile(): Promise<Activity[]> {
   }
 }
 
-async function writeFile(activities: Activity[]): Promise<void> {
+async function writeFile(activities: StoredActivity[]): Promise<void> {
   await fs.mkdir(DATA_DIR, { recursive: true });
   await fs.writeFile(FILE, JSON.stringify({ activities }), "utf8");
 }
@@ -100,17 +111,17 @@ async function savePhoto(slug: string, photo: File | null): Promise<Photo | null
 
 export async function writeLocalImport(
   input: LocalWriteInput,
-  photo: File | null
+  photo: File | null,
+  slug: string,
+  points: TrackPoint[]
 ): Promise<LocalWriteResult> {
   const activities = await readFile();
-  const date = input.startedAt.slice(0, 10);
-  const slug = `${date}-local-${Math.random().toString(36).slice(2, 8)}`;
   const id = `imp-${slug}`;
 
   const savedPhoto = await savePhoto(slug, photo);
   const photos: Photo[] = savedPhoto ? [savedPhoto] : [];
 
-  const activity: Activity = {
+  const activity: StoredActivity = {
     id,
     slug,
     title: input.title,
@@ -143,9 +154,9 @@ export async function writeLocalImport(
     source: "GPX 导入（本地）",
     notes: input.notes,
     route: {
-      points: input.points,
-      bounds: boundsOf(input.points),
-      preview: previewPath(input.points),
+      points,
+      bounds: points.length ? boundsOf(points) : null,
+      preview: compactPreview(previewPath(points), 160),
     },
     splits: decodeSplits(input.splits),
     hrZoneSeconds: input.hrZones,
