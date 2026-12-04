@@ -18,7 +18,7 @@ Cloudflare Workers 上用 Next.js 渲染出「总览 / 全部轨迹 / 训练分�
 | 托管 | Cloudflare Workers + OpenNext | `npm run cf:deploy:local`（本地）/ `cf:deploy`（CI） |
 | 静态资源 | Workers Static Assets | `public/_headers` 给带哈希的资源加一年 immutable |
 | 数据库 | Cloudflare D1 | `track-db`：活动、派生数据、照片索引、天气 |
-| 对象存储 | Cloudflare R2 | `track-photos`：活动图片、原始 GPX、全量轨迹点；`track-opennext-cache`：增量缓存 |
+| 对象存储 | Cloudflare R2 | `track-photos`：活动图片、原始 GPX、全量轨迹点、城市边界（`geo/china-cities.json.gz`）；`track-opennext-cache`：增量缓存 |
 | 评论 | giscus（GitHub Discussions） | 只有详情页挂载 |
 
 ## 3. 请求链路
@@ -42,11 +42,12 @@ Cloudflare Workers 上用 Next.js 渲染出「总览 / 全部轨迹 / 训练分�
 | 层 | 位置 | 生效范围 | 失效方式 |
 | --- | --- | --- | --- |
 | 静态资源 | Cloudflare 边缘 + 浏览器 | `_next/static/*`、`fonts/*` | 文件名带内容哈希，天然失效 |
-| **Workers Caching** | Cloudflare（Worker 之前） | 匿名整页 GET：`/`、`/tracks`、`/insights`、`/tracks/[slug]` | `max-age=60`；写入 / 登录后 `ctx.cache.purge()` |
+| **Workers Caching** | Cloudflare（Worker 之前） | 匿名整页 GET：`/`、`/tracks`、`/insights`、`/tracks/[slug]` | `max-age=300`；响应带 `Cache-Tag`，写入 / 登录后按 tag 或整体 `ctx.cache.purge()` |
 | 增量缓存 | R2 `track-opennext-cache` | `listSummaries`、`listHeads`（`unstable_cache`） | `revalidateTag("activities")`，兜底 1h |
 | tag 缓存 | D1 `revalidations` 表 | 记录各 tag 的失效时间 | 由 `revalidateTag` 写入 |
 | 客户端路由 | 浏览器内存 | `staleTimes.dynamic = 60` | 60s 后重新取，或硬刷新 |
 | 点集对象 | Cloudflare 边缘 + 浏览器 | `/api/tracks/[slug]/points` | `immutable` 一年（key 随 slug 固定） |
+| 城市边界 | R2 `track-photos/geo/` + 边缘 | `/api/geo/cities` | `max-age=3600`；改数据后 `npm run geo:remote` 重新上传 |
 
 > 注意：**Workers Caching 与 zone 级 Cache Rules 是两个缓存**。后者管的是 zone 的 CDN 缓存，
 > 对 Worker 响应无效；前者由 `wrangler.jsonc` 的 `cache.enabled` 打开，命中时 Worker 完全不执行。
@@ -62,7 +63,7 @@ Cloudflare Workers 上用 Next.js 渲染出「总览 / 全部轨迹 / 训练分�
  ① 上传 GPX → 浏览器本地解析（lib/gpx/preview.ts）
        全量点 + 统计值；Worker 不承担 XML 解析
  ② 浏览器端由「同一份全量点」算出所有派生数据（lib/gpx/derive.ts）
-       describeRoute   → 省市归属（868KB 城市边界数据随导入页加载）
+       describeRoute   → 省市归属（868KB 城市边界数据存 R2，按需经 /api/geo/cities 拉取）
        encodeSplits    → 1/5/10km 分段
        hrZoneSeconds   → 心率区间秒数
        encodePolyline(overviewPoints) → 地图轮廓 outline
