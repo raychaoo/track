@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, FolderDown, Lock, ShieldAlert } from "lucide-react";
-import { GpxExportPanel } from "@/components/import/GpxExportPanel";
-import { ImportPanel } from "@/components/import/ImportPanel";
+import { AdminImportSection } from "@/components/import/AdminImportSection";
 import { LoginForm } from "@/components/import/LoginForm";
 import { isAdmin } from "@/lib/auth/guard";
 import { listSummariesCached } from "@/lib/db";
@@ -98,9 +97,7 @@ export default async function ImportPage() {
         </a>
       </header>
 
-      <ImportPanel />
-
-      <GpxExportPanel items={exportItems} />
+      <AdminImportSection exportItems={exportItems} />
     </div>
   );
 }
