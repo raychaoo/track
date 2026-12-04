@@ -91,6 +91,16 @@ Workers Caching 在边缘兜；单人写、只读为主。
 - 写入 / 登录 / 登出后必须同时 `revalidateTag()` + `purgeWorkerCache()`
   （只改备注这类不影响列表的字段时按 `track:<slug>` 清即可）。
 - 已知限制：缓存 key 不含 Cookie，主理人可能命中访客那份缓存页（登录时会 purge，最长 300s）。
+- **部署后会清一次缓存**：`cross_version_cache: true` 让旧版 HTML 在 TTL 窗口里还能命中，而它引用
+  的 `/_next/static` chunk 部署后已换名（旧文件名 404）。CI 在 `wrangler deploy` 之后调
+  `POST /api/admin/purge`（`x-purge-token` 头）整体清缓存。一次性配置：
+
+  ```bash
+  npx wrangler secret put PURGE_TOKEN          # Worker 侧
+  # GitHub 仓库 Settings → Secrets → Actions 里加同名 PURGE_TOKEN（值一致）
+  ```
+
+  没配时该接口返回 503，CI 跳过并打日志，不影响部署。
 
 ## 5. 导入链路（不要绕开）
 

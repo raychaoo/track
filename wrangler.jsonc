@@ -58,7 +58,9 @@
   // Workers Caching（2026 GA）：请求进 Worker 之前先查缓存，命中时 Worker 完全不执行。
   // 这是免费套餐 10ms CPU 下唯一能真正把并发拉起来的开关 —— zone 级 Cache Rules
   // 管的是另一个缓存，对 Worker 响应无效。
-  // cross_version_cache：把版本从缓存键里去掉，部署不清空缓存（TTL 只有 60s，可接受）。
+  // cross_version_cache：把版本从缓存键里去掉，部署不清空缓存。
+  // HTML 的 TTL 是 300s，而静态资源文件名带内容哈希、部署后旧 chunk 会 404 ——
+  // 所以 CI 在部署完成后会调一次 POST /api/admin/purge 把缓存整体清掉（见 deploy.yml）。
   "cache": {
     "enabled": true,
     "cross_version_cache": true

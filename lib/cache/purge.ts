@@ -16,7 +16,10 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
  * 本地 next dev / next start 没有，所以这里全部可选链 + 吞异常：
  * 缓存清理失败不该让写入失败。
  */
-export async function purgeWorkerCache(options?: { tags?: string[] }): Promise<void> {
+export async function purgeWorkerCache(options?: {
+  tags?: string[];
+  purgeEverything?: boolean;
+}): Promise<void> {
   try {
     const ctx = (await getCloudflareContext({ async: true })) as {
       ctx?: {

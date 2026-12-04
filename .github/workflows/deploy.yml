@@ -52,3 +52,25 @@ jobs:
           NEXT_PUBLIC_GISCUS_CATEGORY_ID: DIC_kwDOWD2V6s4DMeme
           NEXT_PUBLIC_AMAP_KEY: ${{ vars.NEXT_PUBLIC_AMAP_KEY }}
           NEXT_PUBLIC_AMAP_SECURITY_CODE: ${{ vars.NEXT_PUBLIC_AMAP_SECURITY_CODE }}
+
+      # 部署完成后清一次 Workers Caching：
+      # cross_version_cache 会让旧版本的 HTML 在部署后的 TTL 窗口里继续被命中，
+      # 而它引用的 /_next/static chunk 已经换名。没配 PURGE_TOKEN 就跳过。
+      - name: Purge edge cache
+        continue-on-error: true
+        env:
+          PURGE_TOKEN: ${{ secrets.PURGE_TOKEN }}
+        run: |
+          if [ -z "$PURGE_TOKEN" ]; then
+            echo "PURGE_TOKEN 未配置，跳过清缓存（部署后 5 分钟内仍可能命中旧版本 HTML）"
+            exit 0
+          fi
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o /tmp/purge.json -w '%{http_code}' -X POST \
+              -H "x-purge-token: $PURGE_TOKEN" \
+              https://track.raychaooo.com/api/admin/purge || true)
+            echo "purge attempt $i -> $code $(cat /tmp/purge.json 2>/dev/null)"
+            [ "$code" = "200" ] && break
+            sleep 5
+          done
+
