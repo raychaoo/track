@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { TrackExplorer, type TrackListItem } from "@/components/tracks/TrackExplorer";
 import { isAdmin } from "@/lib/auth/guard";
 import { listCardsCached, listSummariesCached } from "@/lib/db";
-import { isPlaceholderLocation, type RouteRegion } from "@/lib/geo/regions";
+// 只引轻量判断：regions.ts 会连带加载 868KB 城市边界数据，页面渲染路径不需要
+import { isPlaceholderLocation } from "@/lib/geo/place";
+import type { RouteRegion } from "@/lib/geo/regions";
 import { maskedPreview } from "@/lib/map/outline";
 import type { Sport } from "@/lib/types";
 
@@ -67,17 +69,13 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
     .slice(0, 8)
     .map(([name, count]) => ({ name, count }));
 
-  const q = query.toLowerCase();
-  const list = scoped
-    .filter((row) => (regionParam ? row.area === regionParam : true))
-    .filter(({ activity, location, region }) =>
-      q
-        ? activity.title.toLowerCase().includes(q) ||
-          (location ?? "").toLowerCase().includes(q) ||
-          (region?.cities.join(" ") ?? "").toLowerCase().includes(q) ||
-          activity.startedAt.includes(q)
-        : true
-    );
+  /**
+   * 搜索词不再在服务端过滤：
+   * 每敲一次就是一个新的 `?q=`，每个都是独立的 cache key、几乎必然 miss，
+   * 一次完整的服务端渲染（12–18ms CPU）只为筛 82 行数据——免费版 10ms 红线撑不住。
+   * 现在整份数据本来就发给客户端了，搜索交给 TrackExplorer 在本地做，URL 只做可分享的镜像。
+   */
+  const list = scoped.filter((row) => (regionParam ? row.area === regionParam : true));
 
   const slugs = new Set(list.map(({ activity }) => activity.slug));
   const cardBySlugForMap = new Map(cards.map((card) => [card.slug, card]));
@@ -119,17 +117,23 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
       maxHr: activity.maxHr,
       visible: activity.visible !== false,
       preview,
+      // 客户端搜索用的一次成型小写串（标题 / 地点 / 途经城市 / 日期），
+      // 免得浏览器里再拼一遍、也免得把 region 全量对象带下去
+      search: [
+        activity.title,
+        location ?? "",
+        region?.cities.join(" ") ?? "",
+        activity.startedAt,
+      ]
+        .join(" ")
+        .toLowerCase(),
     };
   });
 
-  const totalKm = list.reduce((s, row) => s + row.activity.distanceKm, 0);
-  const totalElev = list.reduce((s, row) => s + (row.activity.elevationGainM ?? 0), 0);
-  const maxAlt = Math.max(0, ...list.map((row) => row.activity.maxAltitudeM ?? 0));
-
   return (
     <TrackExplorer
-      // 筛选条件变化时重置选中态，避免地图聚焦在已被筛掉的轨迹上
-      key={[regionParam ?? "all", sport, query].join("|")}
+      // 只有服务端筛选（地区 / 运动类型）变化时才重建；搜索在本地做，不该重置选中态
+      key={[regionParam ?? "all", sport].join("|")}
       items={items}
       routes={mapRoutes}
       admin={admin}
@@ -138,9 +142,6 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
       sport={sport}
       scopedCount={scoped.length}
       regions={regionRows}
-      totalKm={totalKm}
-      totalElev={totalElev}
-      maxAlt={maxAlt}
     />
   );
 }

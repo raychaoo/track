@@ -99,6 +99,10 @@ export function Ledger({
             <li key={a.slug}>
               <Link
                 href={`/tracks/${a.slug}`}
+                // 动态路由 + 根 loading.tsx 会让进入视口即预取：一屏 10 行就是 10 次
+                // Worker 调用（每次都要过 layout 的 R2 读取），免费版 10ms CPU 扛不住。
+                // 点击后骨架屏立刻出现，这点延迟感知不到。
+                prefetch={false}
                 className="group grid grid-cols-[10px_minmax(0,1fr)_74px_64px_64px_56px] items-center gap-3 border-t border-border/40 py-2.5 max-sm:grid-cols-[10px_minmax(0,1fr)_74px_56px]"
               >
                 <span className={`size-2 rounded-full ${DOT[a.sport]}`} aria-hidden="true" />

@@ -1,43 +1,48 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect } from "react";
 
 interface Props {
-  initial: string;
+  value: string;
+  onChange: (next: string) => void;
   region?: string;
   sport?: string;
 }
 
-/** 侧栏搜索：300ms 防抖后把 q 写进 URL，让服务端同时过滤列表和地图 */
-export function TrackSearch({ initial, region, sport }: Props) {
-  const router = useRouter();
-  const [value, setValue] = useState(initial);
-  const [pending, startTransition] = useTransition();
-
+/**
+ * 侧栏搜索。
+ *
+ * 搜索是**纯客户端过滤**：站点只有几十条轨迹，整份列表本来就随 RSC 发给了浏览器，
+ * 再为一个关键词打一次服务端（12–18ms CPU、独立的 cache key）毫无必要。
+ *
+ * 这里只负责两件事：
+ * 1. 把输入交给 TrackExplorer，实时过滤列表和地图；
+ * 2. 把关键词镜像回 URL（`?q=`），让筛选结果可分享 / 可刷新——用 history.replaceState
+ *    而不是 router.replace，避免触发一次 RSC 请求。
+ */
+export function TrackSearch({ value, onChange, region, sport }: Props) {
   useEffect(() => {
-    if (value === initial) return;
     const timer = setTimeout(() => {
       const params = new URLSearchParams();
       if (region) params.set("region", region);
       if (sport && sport !== "all") params.set("sport", sport);
       if (value.trim()) params.set("q", value.trim());
       const qs = params.toString();
-      startTransition(() => router.replace(qs ? `/tracks?${qs}` : "/tracks", { scroll: false }));
+      const url = qs ? `/tracks?${qs}` : "/tracks";
+      // 保留 Next 自己写进 history.state 的路由信息，否则前进 / 后退会丢状态
+      window.history.replaceState(window.history.state, "", url);
     }, 300);
     return () => clearTimeout(timer);
-  }, [value, initial, region, sport, router]);
+  }, [value, region, sport]);
 
   return (
     <div className="relative mt-3">
       <input
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => onChange(e.target.value)}
         placeholder="搜索标题 / 地点 / 日期"
         aria-label="搜索轨迹"
-        className={`h-8 w-full rounded-full border border-border/70 bg-secondary/50 pr-7 pl-7 text-[11.5px] outline-none transition-shadow placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/40 ${
-          pending ? "opacity-60" : ""
-        }`}
+        className="h-8 w-full rounded-full border border-border/70 bg-secondary/50 pr-7 pl-7 text-[11.5px] outline-none transition-shadow placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/40"
       />
       <svg
         viewBox="0 0 16 16"
@@ -51,7 +56,7 @@ export function TrackSearch({ initial, region, sport }: Props) {
       {value ? (
         <button
           type="button"
-          onClick={() => setValue("")}
+          onClick={() => onChange("")}
           aria-label="清空搜索"
           className="absolute top-1.5 right-2 grid size-5 place-items-center rounded-full text-[11px] text-muted-foreground hover:text-foreground"
         >

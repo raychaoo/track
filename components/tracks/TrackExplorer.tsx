@@ -29,6 +29,8 @@ export interface TrackListItem {
   /** 站长已隐藏：只对站长显示，带「已隐藏」标记 */
   visible: boolean;
   preview: string;
+  /** 搜索用的一次成型小写串：标题 / 地点 / 途经城市 / 日期 */
+  search: string;
 }
 
 interface RegionRow {
@@ -44,9 +46,6 @@ interface Props {
   sport: Sport | "all";
   scopedCount: number;
   regions: RegionRow[];
-  totalKm: number;
-  totalElev: number;
-  maxAlt: number;
   /** 站长登录后可以看到被隐藏的轨迹（便于恢复），汇总数字仍是公开口径 */
   admin: boolean;
 }
@@ -80,26 +79,56 @@ function shortDate(iso: string) {
 export function TrackExplorer({
   items,
   routes,
-  query,
+  query: initialQuery,
   region,
   sport,
   scopedCount,
   regions,
-  totalKm,
-  totalElev,
-  maxAlt,
   admin,
 }: Props) {
+  /** 搜索在本地做：输入即过滤，不再为每个关键词打一次服务端（见 TrackSearch 注释） */
+  const [query, setQuery] = useState(initialQuery);
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((item) => item.search.includes(q));
+  }, [items, query]);
+  const visibleSlugs = useMemo(() => new Set(visible.map((item) => item.slug)), [visible]);
+  const visibleRoutes = useMemo(
+    () => routes.filter((route) => visibleSlugs.has(route.slug)),
+    [routes, visibleSlugs]
+  );
+  // 汇总数字跟着筛选走：搜索后仍显示全量合计会让人以为筛错了
+  const totals = useMemo(
+    () =>
+      visible.reduce(
+        (acc, item) => ({
+          km: acc.km + item.distanceKm,
+          elev: acc.elev + (item.elevationGainM ?? 0),
+          alt: Math.max(acc.alt, item.maxAltitudeM ?? 0),
+        }),
+        { km: 0, elev: 0, alt: 0 }
+      ),
+    [visible]
+  );
   const [selection, setSelection] = useState<{ slug: string; nonce: number } | null>(null);
   const [focus, setFocus] = useState<{ slug: string; nonce: number } | null>(null);
   const [mapStyle, setMapStyle] = useState<"standard" | "glow">("standard");
   const selectedSlug = selection?.slug ?? null;
   const selected = useMemo(
-    () => items.find((item) => item.slug === selectedSlug) ?? null,
-    [items, selectedSlug]
+    () => visible.find((item) => item.slug === selectedSlug) ?? null,
+    [visible, selectedSlug]
   );
   const listRef = useRef<HTMLUListElement>(null);
   const mapStageRef = useRef<HTMLDivElement>(null);
+
+  // 搜索把当前选中的轨迹过滤掉时，清掉选中态，免得地图还停在一条不在列表里的线上
+  useEffect(() => {
+    if (selectedSlug && !visibleSlugs.has(selectedSlug)) {
+      setSelection(null);
+      setFocus(null);
+    }
+  }, [selectedSlug, visibleSlugs]);
 
   // 描边样式是浏览偏好：筛选 / 搜索会重建组件，从本地恢复而不是回到默认
   useEffect(() => {
@@ -160,7 +189,7 @@ export function TrackExplorer({
           </div>
           <h1 className="mt-1.5 text-[24px] font-semibold tracking-[-0.03em]">全部轨迹</h1>
           <p className="text-[11px] text-muted-foreground">
-            {items.length} 条历史路线 · {query ? `搜索「${query}」` : (region ?? "全国分布")}
+            {visible.length} 条历史路线 · {query ? `搜索「${query}」` : (region ?? "全国分布")}
           </p>
           {admin ? (
             <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">
@@ -168,13 +197,18 @@ export function TrackExplorer({
             </p>
           ) : null}
 
-          <TrackSearch initial={query} region={region ?? undefined} sport={sport} />
+          <TrackSearch
+            value={query}
+            onChange={setQuery}
+            region={region ?? undefined}
+            sport={sport}
+          />
 
           <div className="mt-3 grid grid-cols-3 gap-1.5">
             {[
-              { label: "总里程", value: formatNumber(totalKm, 1), unit: "km" },
-              { label: "总爬升", value: formatNumber(totalElev, 0), unit: "m" },
-              { label: "最高海拔", value: formatNumber(maxAlt, 0), unit: "m" },
+              { label: "总里程", value: formatNumber(totals.km, 1), unit: "km" },
+              { label: "总爬升", value: formatNumber(totals.elev, 0), unit: "m" },
+              { label: "最高海拔", value: formatNumber(totals.alt, 0), unit: "m" },
             ].map((item) => (
               <div key={item.label} className="rounded-xl bg-secondary/60 px-2.5 py-2">
                 <div className="text-[9.5px] text-muted-foreground">{item.label}</div>
@@ -239,12 +273,12 @@ export function TrackExplorer({
           ref={listRef}
           className="min-h-0 flex-1 overflow-y-auto border-t border-border/50 px-2 pb-3 max-lg:max-h-[46vh]"
         >
-          {items.length === 0 ? (
+          {visible.length === 0 ? (
             <li className="px-3 py-8 text-center text-[11.5px] text-muted-foreground">
               没有匹配的轨迹
             </li>
           ) : null}
-          {items.map((item) => {
+          {visible.map((item) => {
             const active = item.slug === selectedSlug;
             return (
               <li key={item.slug} data-slug={item.slug}>
@@ -310,7 +344,7 @@ export function TrackExplorer({
         className="relative min-h-[420px] overflow-hidden rounded-[28px] border border-border/80 shadow-[var(--shadow-card)] max-lg:scroll-mt-24"
       >
         <TrackMap
-          routes={routes}
+          routes={visibleRoutes}
           activeSlug={selectedSlug}
           focusSlug={focus?.slug ?? null}
           focusNonce={focus?.nonce ?? 0}
@@ -319,7 +353,7 @@ export function TrackExplorer({
         />
 
         {mapStyle === "standard" ? (
-          <SportLegend sports={sportsWithData(items)} className="absolute top-3 right-3 z-10" />
+          <SportLegend sports={sportsWithData(visible)} className="absolute top-3 right-3 z-10" />
         ) : null}
 
         {selected ? (
@@ -342,7 +376,7 @@ export function TrackExplorer({
         ) : null}
 
         <div className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full border border-border/70 bg-card/85 px-3 py-1.5 text-[10.5px] font-semibold text-muted-foreground backdrop-blur">
-          ROUTES {items.length}
+          ROUTES {visible.length}
         </div>
 
         {selected ? (
