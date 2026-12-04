@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -271,7 +271,7 @@ export function AdminGate({ admin }: { admin: boolean }) {
               disabled={pending || !token.trim()}
               className={cn(
                 "mt-2.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-primary text-[12.5px] font-semibold text-primary-foreground",
-                "shadow-[0_10px_24px_-14px_rgba(221,116,84,0.95)] transition-opacity hover:opacity-90",
+                "shadow-[0_10px_24px_-14px_rgba(252,76,2,0.95)] transition-opacity hover:opacity-90",
                 "disabled:cursor-not-allowed disabled:opacity-45"
               )}
             >

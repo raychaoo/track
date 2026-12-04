@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 分享海报 · 纯前端 Canvas 合成（1080×1920，9:16）。
  *
  * 两套方案：
@@ -123,29 +123,29 @@ interface Palette {
 function paletteOf(theme: PosterTheme): Palette {
   if (theme === "transparent") {
     return {
-      title: "#23211d",
-      text: "rgba(35, 33, 29, 0.88)",
-      muted: "rgba(35, 33, 29, 0.56)",
-      faint: "rgba(35, 33, 29, 0.38)",
-      accent: "#c9603f",
+      title: "#17130f",
+      text: "rgba(23, 19, 15, 0.88)",
+      muted: "rgba(23, 19, 15, 0.56)",
+      faint: "rgba(23, 19, 15, 0.38)",
+      accent: "#d93a00",
       cardFill: null,
       cardStroke: null,
-      rule: "rgba(35, 33, 29, 0.14)",
-      halo: "rgba(201, 96, 63, 0.32)",
-      haloSoft: "rgba(201, 96, 63, 0.16)",
+      rule: "rgba(23, 19, 15, 0.14)",
+      halo: "rgba(252, 76, 2, 0.32)",
+      haloSoft: "rgba(252, 76, 2, 0.16)",
     };
   }
   return {
-    title: "#fbf7f1",
-    text: "#f7f2ea",
-    muted: "rgba(247, 242, 234, 0.52)",
-    faint: "rgba(247, 242, 234, 0.34)",
-    accent: "#dd7454",
-    cardFill: "rgba(247, 242, 234, 0.04)",
-    cardStroke: "rgba(247, 242, 234, 0.08)",
-    rule: "rgba(247, 242, 234, 0.1)",
-    halo: "rgba(221, 116, 84, 0.55)",
-    haloSoft: "rgba(221, 116, 84, 0.22)",
+    title: "#fdf8f3",
+    text: "#f7f1ea",
+    muted: "rgba(246, 239, 233, 0.52)",
+    faint: "rgba(246, 239, 233, 0.34)",
+    accent: "#ff7a45",
+    cardFill: "rgba(246, 239, 233, 0.04)",
+    cardStroke: "rgba(246, 239, 233, 0.08)",
+    rule: "rgba(246, 239, 233, 0.1)",
+    halo: "rgba(252, 76, 2, 0.55)",
+    haloSoft: "rgba(252, 76, 2, 0.22)",
   };
 }
 
@@ -249,13 +249,13 @@ export async function renderPoster(
 
   // ---------- 背景 ----------
   if (config.theme === "night") {
-    ctx.fillStyle = "#262320";
+    ctx.fillStyle = "#140f0b";
     ctx.fillRect(0, 0, W, H);
 
     const glow = ctx.createRadialGradient(W * 0.86, 150, 0, W * 0.86, 150, 720);
-    glow.addColorStop(0, "rgba(221, 116, 84, 0.32)");
-    glow.addColorStop(0.42, "rgba(221, 116, 84, 0.1)");
-    glow.addColorStop(1, "rgba(221, 116, 84, 0)");
+    glow.addColorStop(0, "rgba(252, 76, 2, 0.32)");
+    glow.addColorStop(0.42, "rgba(252, 76, 2, 0.1)");
+    glow.addColorStop(1, "rgba(252, 76, 2, 0)");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, W, 1000);
   }

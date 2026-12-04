@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, FolderDown, Lock, ShieldAlert } from "lucide-react";
 import { AdminImportSection } from "@/components/import/AdminImportSection";
@@ -20,7 +20,7 @@ export default async function ImportPage() {
           {/* 顶部一圈很淡的珊瑚光，给 403 页一点质感，但不喧宾夺主 */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-32 left-1/2 size-[460px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(221,116,84,0.16),transparent_68%)]"
+            className="pointer-events-none absolute -top-32 left-1/2 size-[460px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(252,76,2,0.16),transparent_68%)]"
           />
 
           <div className="relative mx-auto flex max-w-[440px] flex-col items-center text-center">
@@ -29,7 +29,7 @@ export default async function ImportPage() {
               403 · 暂无权限
             </span>
 
-            <span className="mt-5 grid size-16 place-items-center rounded-full bg-[var(--brand-soft)] text-brand-ink shadow-[0_0_0_10px_rgba(221,116,84,0.06)]">
+            <span className="mt-5 grid size-16 place-items-center rounded-full bg-[var(--brand-soft)] text-brand-ink shadow-[0_0_0_10px_rgba(252,76,2,0.06)]">
               <Lock className="size-7" strokeWidth={1.7} aria-hidden="true" />
             </span>
 

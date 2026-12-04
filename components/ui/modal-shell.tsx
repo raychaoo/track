@@ -148,7 +148,7 @@ export function ModalShell({
             type="button"
             onClick={onClose}
             aria-label="关闭"
-            className="absolute top-3 right-3 z-10 grid size-8 place-items-center rounded-full border border-border/70 bg-card/90 text-muted-foreground shadow-[var(--shadow-soft)] backdrop-blur transition-colors hover:text-foreground"
+            className="glass-panel-strong absolute top-3 right-3 z-10 grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
           >
             <X className="size-4" />
           </button>

@@ -9,6 +9,7 @@ import { DetailProfile } from "@/components/tracks/DetailProfile";
 import { EditActivityButton } from "@/components/tracks/EditActivityButton";
 import { ExportDialog } from "@/components/tracks/ExportDialog";
 import { GhostCompare } from "@/components/tracks/GhostCompare";
+import { MotionScope } from "@/components/motion/MotionScope";
 import { PosterDialog } from "@/components/tracks/PosterDialog";
 import { PrivacySettingsButton } from "@/components/tracks/PrivacySettingsButton";
 import { SplitsPanel } from "@/components/tracks/SplitsPanel";
@@ -128,8 +129,16 @@ export default async function TrackPage({
   const splitsByStep = activity.splits;
   const hasSplits = (splitsByStep[1]?.length ?? 0) > 0;
 
-  const tiles = [
-    { label: "活动距离", value: activity.distanceKm.toFixed(2), unit: "km" },
+  // raw / decimals 只给单值指标：时间是 h/min、速度心率是「均 / 最」复合串，
+  // 对复合串做数字滚动只会读出噪音
+  const tiles: {
+    label: string;
+    value: string;
+    unit: string;
+    raw?: number;
+    decimals?: number;
+  }[] = [
+    { label: "活动距离", value: activity.distanceKm.toFixed(2), raw: activity.distanceKm, decimals: 2, unit: "km" },
     {
       label: "移动时间 / 总耗时",
       value: `${formatDuration(activity.durationSec)} / ${activity.elapsedSec ? formatClock(activity.elapsedSec) : "—"}`,
@@ -145,8 +154,8 @@ export default async function TrackPage({
       value: `${activity.avgHr ?? "—"} / ${activity.maxHr ?? "—"}`,
       unit: "bpm",
     },
-    { label: "累计爬升 (滤波降噪)", value: formatNumber(activity.elevationGainM ?? 0, 0), unit: "m" },
-    { label: "最高海拔", value: formatNumber(activity.maxAltitudeM ?? 0, 0), unit: "m" },
+    { label: "累计爬升 (滤波降噪)", value: formatNumber(activity.elevationGainM ?? 0, 0), raw: activity.elevationGainM ?? 0, decimals: 0, unit: "m" },
+    { label: "最高海拔", value: formatNumber(activity.maxAltitudeM ?? 0, 0), raw: activity.maxAltitudeM ?? 0, decimals: 0, unit: "m" },
   ];
 
   const environment: { label: string; value: string }[] = [];
@@ -201,6 +210,7 @@ export default async function TrackPage({
       hideEndM={admin ? 0 : activity.hideEndM}
     >
     <div className="pt-5 max-sm:pt-4">
+      <MotionScope className="contents">
       <Link
         href="/tracks"
         className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1.5 text-[11.5px] font-semibold text-muted-foreground shadow-[var(--shadow-soft)] transition-colors hover:text-foreground"
@@ -314,7 +324,13 @@ export default async function TrackPage({
               <div key={tile.label} className="rounded-2xl bg-secondary/60 px-3 py-2.5">
                 <div className="text-[10px] text-muted-foreground">{tile.label}</div>
                 <div className="mt-0.5 flex items-baseline gap-1 text-[17px] font-semibold tracking-[-0.02em] tabular-nums">
-                  {tile.value}
+                  {tile.raw !== undefined ? (
+                    <span data-count data-value={tile.raw} data-decimals={tile.decimals ?? 0}>
+                      {tile.value}
+                    </span>
+                  ) : (
+                    tile.value
+                  )}
                   {tile.unit ? (
                     <i className="text-[9.5px] font-medium not-italic text-muted-foreground">
                       {tile.unit}
@@ -353,6 +369,7 @@ export default async function TrackPage({
                   <span className="text-[9.5px] tabular-nums text-muted-foreground">{zone.range}</span>
                   <span className="h-[3px] overflow-hidden rounded-full bg-surface-3">
                     <span
+                      data-grow="x"
                       className="block h-full rounded-full"
                       style={{
                         width: `${Math.max(1, (zone.pct / Math.max(1, ...zones.map((z) => z.pct))) * 100)}%`,
@@ -361,7 +378,10 @@ export default async function TrackPage({
                     />
                   </span>
                   <span className="text-right text-[10px] font-semibold tabular-nums">
-                    {((zone.pct / zoneTotal) * 100).toFixed(0)}%
+                    <span data-count data-value={Math.round((zone.pct / zoneTotal) * 100)} data-decimals={0}>
+                      {((zone.pct / zoneTotal) * 100).toFixed(0)}
+                    </span>
+                    %
                   </span>
                 </li>
               ))}
@@ -469,6 +489,7 @@ export default async function TrackPage({
       ) : null}
 
       <Comments term={activity.slug} />
+      </MotionScope>
     </div>
     </TrackPointsProvider>
   );

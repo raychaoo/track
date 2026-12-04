@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -289,7 +289,7 @@ export function TrackExplorer({
                   className={cn(
                     "group flex w-full items-center gap-2.5 rounded-2xl px-2 py-2 text-left transition-colors",
                     active
-                      ? "bg-[var(--brand-soft)] shadow-[inset_0_0_0_1px_rgba(221,116,84,0.22)]"
+                      ? "bg-[var(--brand-soft)] shadow-[inset_0_0_0_1px_rgba(252,76,2,0.22)]"
                       : "hover:bg-secondary/60",
                     !item.visible && "opacity-60"
                   )}
@@ -360,7 +360,7 @@ export function TrackExplorer({
           <button
             type="button"
             onClick={clearSelection}
-            className="absolute top-3 left-3 z-10 flex items-center gap-1.5 rounded-full border border-border/70 bg-card/85 px-3 py-1.5 text-[10.5px] font-semibold text-muted-foreground backdrop-blur transition-colors hover:text-foreground"
+            className="glass-panel absolute top-3 left-3 z-10 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10.5px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
           >
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-3">
               <path
@@ -375,7 +375,7 @@ export function TrackExplorer({
           </button>
         ) : null}
 
-        <div className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full border border-border/70 bg-card/85 px-3 py-1.5 text-[10.5px] font-semibold text-muted-foreground backdrop-blur">
+        <div className="glass-panel pointer-events-none absolute bottom-3 left-3 z-10 rounded-full px-3 py-1.5 text-[10.5px] font-semibold text-muted-foreground">
           ROUTES {visible.length}
         </div>
 
@@ -434,7 +434,7 @@ function RouteCard({
   return (
     <div
       className={cn(
-        "absolute bottom-14 left-3 z-10 w-[304px] max-w-[calc(100%-24px)] rounded-[22px] border border-border/70 bg-card/90 p-3.5 shadow-[var(--shadow-float)] backdrop-blur-md",
+        "glass-panel absolute bottom-14 left-3 z-10 w-[304px] max-w-[calc(100%-24px)] rounded-[22px] p-3.5",
         className
       )}
     >

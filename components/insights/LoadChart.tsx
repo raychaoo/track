@@ -14,9 +14,11 @@ export function LoadChart({ weeks }: { weeks: LoadWeek[] }) {
       desc="按心率储备加权，比里程更能反映真实消耗"
       action={
         <span className="text-[26px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
-          {Math.round(current)}
+          <span data-count data-value={Math.round(current)} data-decimals={0}>
+            {Math.round(current)}
+          </span>
           <i className="ml-1.5 text-[10.5px] font-medium not-italic text-muted-foreground">
-            本周负荷 +{Math.round(current)}
+            本周负荷 TRIMP
           </i>
         </span>
       }
@@ -32,8 +34,9 @@ export function LoadChart({ weeks }: { weeks: LoadWeek[] }) {
               </span>
               <div className="flex w-full flex-1 items-end">
                 <div
+                  data-grow="y"
                   className={`w-full rounded-t-[3px] transition-colors ${
-                    last ? "bg-brand" : "bg-[#cdc6bb] dark:bg-[#3a352e]"
+                    last ? "bg-brand" : "bg-[#e2dcd4] dark:bg-[#241d17]"
                   }`}
                   style={{ height: `${Math.max(1.5, (w.load / max) * 100)}%` }}
                   title={`${w.label} 当周 · TRIMP ${Math.round(w.load)}`}
@@ -50,7 +53,10 @@ export function LoadChart({ weeks }: { weeks: LoadWeek[] }) {
       <div className="mt-3 flex items-center justify-between border-t border-border/50 pt-2.5 text-[11px] text-muted-foreground">
         <span>近 12 周累计</span>
         <strong className="font-semibold tabular-nums text-foreground/80">
-          {formatNumber(total, 0)} TRIMP
+          <span data-count data-value={total} data-decimals={0}>
+            {formatNumber(total, 0)}
+          </span>{" "}
+          TRIMP
         </strong>
       </div>
     </SurfaceCard>

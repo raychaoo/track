@@ -1,19 +1,19 @@
-import type { TrackPoint } from "@/lib/types";
+﻿import type { TrackPoint } from "@/lib/types";
 
 export type ColorMode = "sport" | "ele" | "hr" | "speed";
 
 export const SPORT_COLOR: Record<string, string> = {
-  cycling: "#c0674a",
-  hiking: "#6e7a55",
-  other: "#5e7480",
+  cycling: "#fc4c02",
+  hiking: "#0f8b7e",
+  other: "#2d6cdf",
 };
 
-/** 海拔：低处绿 → 中段沙 → 高处珊瑚 */
-const ELE_STOPS = ["#6e7a55", "#b08a4f", "#dd7454"];
-/** 心率：低心率冷灰 → 中段蓝 → 高心率红 */
-const HR_STOPS = ["#9b9588", "#5e7480", "#c0674a"];
-/** 速度：慢 → 快 */
-const SPEED_STOPS = ["#8ca3b0", "#b08a4f", "#dd7454"];
+/** 海拔：低处青绿 → 中段琥珀 → 高处品红（同一套运动配色，读图不用重新学） */
+const ELE_STOPS = ["#0f8b7e", "#e0a11b", "#d9264a"];
+/** 心率：低心率冷灰 → 中段群青 → 高心率品红 */
+const HR_STOPS = ["#a89b8d", "#e0a11b", "#d9264a"];
+/** 速度：慢 → 快，最高速用青柠点睛（它只做描边，不承载文字，不受对比度限制） */
+const SPEED_STOPS = ["#a89b8d", "#fc4c02", "#ffb020"];
 
 function lerp(a: string, b: string, t: number): string {
   const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));

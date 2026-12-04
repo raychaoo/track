@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   // 本地用 127.0.0.1 打开时，Next 16 默认会拦掉 dev 的 HMR / 客户端资源
-  allowedDevOrigins: ["127.0.0.1", "localhost"],
+  allowedDevOrigins: ["127.0.0.1", "localhost", "100.64.0.12", "192.168.1.74"],
   devIndicators: false,
   experimental: {
     // 客户端路由缓存。页面全都是 force-dynamic，默认 staleTimes.dynamic 为 0，

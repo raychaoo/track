@@ -1,4 +1,4 @@
-# dependencies
+﻿# dependencies
 node_modules/
 .pnpm-store/
 
@@ -19,6 +19,7 @@ next-env.d.ts
 !.env.example
 
 # local scratch (design reference, not part of the app)
+.preview/
 .shots/
 .tools/
 prototype/

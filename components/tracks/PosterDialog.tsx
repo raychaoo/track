@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -234,7 +234,7 @@ export function PosterDialog({ input, slug }: { input: PosterInput; slug: string
               <div
                 className={cn(
                   "relative overflow-hidden rounded-2xl border border-border/70 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.45)]",
-                  config.theme === "transparent" ? "checker-bg" : "bg-[#262320]"
+                  config.theme === "transparent" ? "checker-bg" : "bg-[#140f0b]"
                 )}
                 style={{ aspectRatio: "9 / 16" }}
               >
@@ -294,14 +294,14 @@ export function PosterDialog({ input, slug }: { input: PosterInput; slug: string
                   onClick={() => update({ theme: "night" })}
                   label="深色主视觉"
                   hint="暖黑底 + 光晕"
-                  className="bg-[#262320] text-[#f7f2ea]"
+                  className="bg-[#140f0b] text-[#f7f1ea]"
                 />
                 <ThemeOption
                   active={config.theme === "transparent"}
                   onClick={() => update({ theme: "transparent" })}
                   label="透明背景"
                   hint="PNG 带 alpha"
-                  className="checker-bg text-[#23211d]"
+                  className="checker-bg text-[#17130f]"
                 />
               </div>
             </Section>
@@ -551,7 +551,7 @@ function ThemeOption({
       onClick={onClick}
       className={cn(
         "relative overflow-hidden rounded-xl border-2 px-2.5 py-2 text-left transition-all",
-        active ? "border-brand shadow-[0_6px_16px_-10px_rgba(221,116,84,0.9)]" : "border-border/60 hover:border-brand/40",
+        active ? "border-brand shadow-[0_6px_16px_-10px_rgba(252,76,2,0.9)]" : "border-border/60 hover:border-brand/40",
         className
       )}
     >

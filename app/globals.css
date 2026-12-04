@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+﻿@import 'tailwindcss';
 @import 'tw-animate-css';
 
 /* 主题走 data-theme（首帧前由 inline script 写入），而不是 shadcn 默认的 .dark */
@@ -41,115 +41,150 @@
   src: url('/fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2');
 }
 
+/* ---------- 调色板：赛道橙（Signal Orange） ----------
+   主色取 Strava 那支橙（#FC4C02）——骑行的人一眼就认，也确实是这个站最该有的颜色。
+   但直接照抄会踩两个坑，所以做了三处调整：
+   1. 按钮用的 --primary 压到 #D93A00：白字在 #FC4C02 上只有 3.6:1，不够 AA；
+      品牌呈现仍用 --brand 的亮橙（描边、圆点、图表），文字用 --brand-ink。
+   2. 底色不用纯白，用带一点暖的 #F7F5F2，橙色压上去不刺眼，也保留上一版「纸感」。
+   3. 橙色只占「一个位置」：骑行=橙、徒步=青绿、其他=蓝、功率=紫、心率=品红。
+      如果图表里全是橙，多指标剖面就分不出来了。
+   --spark（暖黄 #FFB020）只做点睛：KPI 峰值柱、悬停高光、玻璃上沿反光。 */
 :root {
   /* shadcn 语义层 */
-  --background: #f4f1ec;
-  --foreground: #23211d;
+  --background: #f7f5f2;
+  --foreground: #17130f;
   --card: #ffffff;
-  --card-foreground: #23211d;
+  --card-foreground: #17130f;
   --popover: #ffffff;
-  --popover-foreground: #23211d;
-  --primary: #dd7454;
+  --popover-foreground: #17130f;
+  --primary: #d93a00;
   --primary-foreground: #ffffff;
-  --secondary: #f7f4ef;
-  --secondary-foreground: #23211d;
-  --muted: #f7f4ef;
-  --muted-foreground: #6f6a60;
-  --accent: #f1ece3;
-  --accent-foreground: #23211d;
-  --destructive: #bf4a2c;
+  --secondary: #f1ece6;
+  --secondary-foreground: #17130f;
+  --muted: #f1ece6;
+  --muted-foreground: #5f5750;
+  --accent: #efe8e0;
+  --accent-foreground: #17130f;
+  --destructive: #c81e3c;
   --destructive-foreground: #ffffff;
-  --border: rgba(35, 33, 29, 0.1);
-  --input: rgba(35, 33, 29, 0.14);
-  --ring: rgba(221, 116, 84, 0.45);
+  --border: rgba(23, 19, 15, 0.1);
+  --input: rgba(23, 19, 15, 0.14);
+  --ring: rgba(252, 76, 2, 0.45);
 
   /* 运动配色 / 品牌色 */
-  --brand: #dd7454;
-  --brand-ink: #a94e2b;
-  --brand-soft: rgba(221, 116, 84, 0.14);
-  --cycling: #c0674a;
-  --hiking: #6e7a55;
-  --other: #5e7480;
-  --ochre: #b08a4f;
-  --hr: #b35a3f;
-  --ele: #5e7f86;
-  --surface-2: #f7f4ef;
-  --surface-3: #efeae2;
+  --brand: #fc4c02;
+  --brand-ink: #b53300;
+  --brand-soft: rgba(252, 76, 2, 0.1);
+  --spark: #ffb020;
+  --cycling: #fc4c02;
+  --hiking: #0f8b7e;
+  --other: #2d6cdf;
+  --ochre: #e0a11b;
+  --hr: #d9264a;
+  --ele: #5b7fa8;
+  --surface-2: #f1ece6;
+  --surface-3: #e6dfd6;
 
-  --chart-1: #c0674a;
-  --chart-2: #6e7a55;
-  --chart-3: #5e7480;
-  --chart-4: #b08a4f;
-  --chart-5: #5e7f86;
+  --chart-1: #fc4c02;
+  --chart-2: #0f8b7e;
+  --chart-3: #2d6cdf;
+  --chart-4: #e0a11b;
+  --chart-5: #d9264a;
 
   /* 剖面图多指标配色：同一张图里要能一眼区分 */
-  --series-speed: #4f6f7d;
-  --series-power: #b08a4f;
-  --series-cadence: #4f8a80;
-  --series-temp: #b9795c;
-  --series-hr: #c0674a;
-  --series-grad: #8a6f9e;
-  --series-ele: #6e7a55;
+  --series-speed: #fc4c02;
+  --series-power: #7c5cf0;
+  --series-cadence: #0f8b7e;
+  --series-temp: #e0a11b;
+  --series-hr: #d9264a;
+  --series-grad: #7d8f6d;
+  --series-ele: #2d6cdf;
 
   --radius: 1.5rem;
 
-  --shadow-card: 0 1px 2px rgba(35, 33, 29, 0.04), 0 20px 50px -30px rgba(35, 33, 29, 0.35);
-  --shadow-float: 0 1px 2px rgba(35, 33, 29, 0.05), 0 24px 60px -30px rgba(35, 33, 29, 0.4);
-  --shadow-soft: 0 1px 2px rgba(35, 33, 29, 0.05), 0 10px 26px -18px rgba(35, 33, 29, 0.3);
+  --shadow-card: 0 1px 2px rgba(23, 19, 15, 0.04), 0 18px 40px -28px rgba(23, 19, 15, 0.32);
+  --shadow-float: 0 1px 2px rgba(23, 19, 15, 0.05), 0 26px 60px -30px rgba(23, 19, 15, 0.44);
+  --shadow-soft: 0 1px 2px rgba(23, 19, 15, 0.05), 0 10px 24px -18px rgba(23, 19, 15, 0.3);
+
+  /* ---------- 玻璃材质（Lite） ----------
+     只给「浮在内容之上」的层用：顶栏、地图浮层、tooltip、模态关闭键。
+     浅色下不透明度压到 0.9，是为了让 11px 的次要文字仍然过 AA；
+     顶部 1px 内高光（--glass-specular）是「液态」感的主要来源，
+     比彩虹折射便宜得多，也不需要 JS。 */
+  --glass-blur: 16px;
+  --glass-saturate: 1.2;
+  --glass-bg: rgba(255, 255, 255, 0.9);
+  --glass-bg-strong: rgba(255, 255, 255, 0.93);
+  --glass-border: rgba(23, 19, 15, 0.1);
+  --glass-specular: rgba(255, 255, 255, 0.85);
+  --glass-sheen: rgba(255, 255, 255, 0.6);
+  --glass-shadow: 0 1px 2px rgba(23, 19, 15, 0.06), 0 16px 40px -24px rgba(23, 19, 15, 0.5);
+  --glass-soft-shadow: 0 1px 2px rgba(23, 19, 15, 0.05), 0 8px 22px -14px rgba(23, 19, 15, 0.45);
 
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --background: #151412;
-  --foreground: #f4efe7;
-  --card: #1d1b18;
-  --card-foreground: #f4efe7;
-  --popover: #1d1b18;
-  --popover-foreground: #f4efe7;
-  --primary: #ee9575;
-  --primary-foreground: #241611;
-  --secondary: #26231f;
-  --secondary-foreground: #f4efe7;
-  --muted: #26231f;
-  --muted-foreground: #948c80;
-  --accent: #2f2b25;
-  --accent-foreground: #f4efe7;
-  --destructive: #e8734f;
-  --destructive-foreground: #1a0f0b;
-  --border: rgba(244, 239, 231, 0.12);
-  --input: rgba(244, 239, 231, 0.16);
-  --ring: rgba(238, 149, 117, 0.5);
+  --background: #0d0b09;
+  --foreground: #f6efe9;
+  --card: #171310;
+  --card-foreground: #f6efe9;
+  --popover: #1c1713;
+  --popover-foreground: #f6efe9;
+  --primary: #ff6b35;
+  --primary-foreground: #1a0c05;
+  --secondary: #211b16;
+  --secondary-foreground: #f6efe9;
+  --muted: #211b16;
+  --muted-foreground: #a79c91;
+  --accent: #291f18;
+  --accent-foreground: #f6efe9;
+  --destructive: #ff6172;
+  --destructive-foreground: #1a0f14;
+  --border: rgba(246, 239, 233, 0.12);
+  --input: rgba(246, 239, 233, 0.16);
+  --ring: rgba(255, 107, 53, 0.5);
 
-  --brand: #ee9575;
-  --brand-ink: #ffb79a;
-  --brand-soft: rgba(238, 149, 117, 0.16);
-  --cycling: #e08a66;
-  --hiking: #9daf86;
-  --other: #8ca3b0;
-  --ochre: #d2a868;
-  --hr: #e08a66;
-  --ele: #86aeb5;
-  --surface-2: #26231f;
-  --surface-3: #2f2b25;
+  --brand: #ff7a45;
+  --brand-ink: #ffa680;
+  --brand-soft: rgba(255, 107, 53, 0.16);
+  --spark: #ffc247;
+  --cycling: #ff7a45;
+  --hiking: #34c3ae;
+  --other: #6f9bff;
+  --ochre: #f0b13c;
+  --hr: #ff5a7a;
+  --ele: #8fb3d9;
+  --surface-2: #1b1611;
+  --surface-3: #241d17;
 
-  --chart-1: #e08a66;
-  --chart-2: #9daf86;
-  --chart-3: #8ca3b0;
-  --chart-4: #d2a868;
-  --chart-5: #86aeb5;
+  --chart-1: #ff7a45;
+  --chart-2: #34c3ae;
+  --chart-3: #6f9bff;
+  --chart-4: #f0b13c;
+  --chart-5: #ff5a7a;
 
-  --series-speed: #8ca3b0;
-  --series-power: #d2a868;
-  --series-cadence: #7fc0b4;
-  --series-temp: #d99a78;
-  --series-hr: #e08a66;
-  --series-grad: #b79ac9;
-  --series-ele: #9daf86;
+  --series-speed: #ff7a45;
+  --series-power: #a78bff;
+  --series-cadence: #34c3ae;
+  --series-temp: #f0b13c;
+  --series-hr: #ff5a7a;
+  --series-grad: #9db38b;
+  --series-ele: #8fb3d9;
 
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 20px 50px -30px rgba(0, 0, 0, 0.8);
-  --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.35), 0 24px 60px -30px rgba(0, 0, 0, 0.9);
-  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 26px -18px rgba(0, 0, 0, 0.7);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 18px 44px -28px rgba(0, 0, 0, 0.9);
+  --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 26px 64px -30px rgba(0, 0, 0, 0.95);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 24px -18px rgba(0, 0, 0, 0.8);
+
+  --glass-blur: 18px;
+  --glass-bg: rgba(23, 19, 16, 0.8);
+  --glass-bg-strong: rgba(28, 23, 19, 0.9);
+  --glass-border: rgba(246, 239, 233, 0.14);
+  --glass-specular: rgba(255, 255, 255, 0.1);
+  --glass-sheen: rgba(255, 255, 255, 0.07);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 20px 50px -26px rgba(0, 0, 0, 0.95);
+  --glass-soft-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 22px -14px rgba(0, 0, 0, 0.9);
 
   color-scheme: dark;
 }
@@ -182,6 +217,7 @@
   --color-brand: var(--brand);
   --color-brand-ink: var(--brand-ink);
   --color-brand-soft: var(--brand-soft);
+  --color-spark: var(--spark);
   --color-cycling: var(--cycling);
   --color-hiking: var(--hiking);
   --color-other: var(--other);
@@ -221,6 +257,9 @@
       color 240ms cubic-bezier(0.22, 0.8, 0.24, 1);
   }
 
+  /* 页面底纹：两团冷光 + 一层极淡的点阵。
+     点阵不是装饰癖：玻璃模糊需要背景有细节可糊，
+     否则半透明面板只会糊出一片灰白（上一版暖米底就没东西可折射）。 */
   body::before {
     content: '';
     position: fixed;
@@ -228,18 +267,78 @@
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(900px 520px at 12% -8%, rgba(221, 116, 84, 0.07), transparent 62%),
-      radial-gradient(760px 480px at 88% 4%, rgba(138, 155, 126, 0.08), transparent 64%);
+      radial-gradient(circle at 1px 1px, rgba(23, 19, 15, 0.055) 1px, transparent 0) 0 0 / 22px 22px,
+      radial-gradient(900px 520px at 10% -10%, rgba(252, 76, 2, 0.13), transparent 62%),
+      radial-gradient(720px 460px at 92% 2%, rgba(255, 176, 32, 0.14), transparent 64%),
+      radial-gradient(760px 520px at 70% 100%, rgba(15, 139, 126, 0.08), transparent 66%);
   }
 
   [data-theme='dark'] body::before {
     background:
-      radial-gradient(900px 520px at 12% -8%, rgba(221, 116, 84, 0.1), transparent 62%),
-      radial-gradient(760px 480px at 88% 4%, rgba(138, 155, 126, 0.06), transparent 64%);
+      radial-gradient(circle at 1px 1px, rgba(246, 239, 233, 0.05) 1px, transparent 0) 0 0 / 22px 22px,
+      radial-gradient(900px 520px at 10% -10%, rgba(255, 122, 69, 0.18), transparent 62%),
+      radial-gradient(720px 460px at 92% 2%, rgba(255, 194, 71, 0.08), transparent 64%),
+      radial-gradient(760px 520px at 70% 100%, rgba(52, 195, 174, 0.07), transparent 66%);
   }
 
   ::selection {
     background: var(--brand-soft);
+  }
+}
+
+/* ---------- 玻璃材质 Lite ----------
+   使用范围是硬约束，别扩散：
+   ✅ 顶栏 / 地图浮层 / 图表 tooltip / 模态关闭键 / 灯箱控件
+   ❌ 任何承载数字的实体卡片（SurfaceCard、KPI 面板、表格、海报画布）
+   后者一旦半透明，11px 的次要文字就跌破 4.5:1，图表对比度也会被背景吃掉。 */
+@layer components {
+  .glass-panel {
+    background-color: var(--glass-bg);
+    /* 上沿到 46% 的一道柔光：这才是「玻璃」和「半透明白块」的区别所在，
+       它让面板有厚度，而不只是把背景调亮 */
+    background-image: linear-gradient(180deg, var(--glass-sheen), transparent 46%);
+    border: 1px solid var(--glass-border);
+    box-shadow:
+      inset 0 1px 0 var(--glass-specular),
+      var(--glass-shadow);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  }
+
+  /* tooltip / 小面积浮层：模糊半径减半、不透明度更高，避免小字被糊花 */
+  .glass-panel-strong {
+    background-color: var(--glass-bg-strong);
+    border: 1px solid var(--glass-border);
+    box-shadow:
+      inset 0 1px 0 var(--glass-specular),
+      var(--glass-soft-shadow);
+    -webkit-backdrop-filter: blur(10px) saturate(1.3);
+    backdrop-filter: blur(10px) saturate(1.3);
+  }
+
+  /* 不支持 backdrop-filter / 用户要求减少透明：退回实体卡片，宁可不「玻璃」也不能不可读 */
+  @supports not ((backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px))) {
+    .glass-panel,
+    .glass-panel-strong {
+      background-color: var(--card);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .glass-panel,
+    .glass-panel-strong {
+      background-color: var(--card);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  /* 低端设备/省电模式：模糊是持续 GPU 开销，地图拖动时最明显 */
+  @media (prefers-reduced-motion: reduce) {
+    .glass-panel {
+      -webkit-backdrop-filter: blur(10px) saturate(1.2);
+      backdrop-filter: blur(10px) saturate(1.2);
+    }
   }
 }
 
@@ -254,26 +353,9 @@
   }
 }
 
-/* 少量动效只能写成 keyframes，其余一律走 Tailwind 工具类 */
-@keyframes kpi-grow {
-  from {
-    transform: scaleY(0.001);
-    opacity: 0.25;
-  }
-  to {
-    transform: scaleY(1);
-    opacity: 1;
-  }
-}
-
-@keyframes bar-grow-x {
-  from {
-    transform: scaleX(0.001);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
+/* 数据动画（数值滚动 / 柱子生长 / 折线描绘）统一由 components/motion 的 GSAP
+   作用域接管，这里只留纯 UI 的 keyframes（口令面板、模态、toast），
+   避免两套机制抢同一批元素。 */
 
 /* 顶栏口令入口：弹出、抖动、解锁光圈、扫光、toast */
 @keyframes gate-pop {
@@ -361,12 +443,12 @@
 
 /* 海报预览：透明方案要能看出 alpha 通道，用棋盘格衬底 */
 .checker-bg {
-  background-color: #f4f1ec;
+  background-color: #edf0f7;
   background-image:
-    linear-gradient(45deg, rgba(35, 33, 29, 0.07) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(35, 33, 29, 0.07) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(35, 33, 29, 0.07) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(35, 33, 29, 0.07) 75%);
+    linear-gradient(45deg, rgba(11, 17, 34, 0.07) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(11, 17, 34, 0.07) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(11, 17, 34, 0.07) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(11, 17, 34, 0.07) 75%);
   background-size: 18px 18px;
   background-position:
     0 0,
@@ -381,15 +463,6 @@ body[data-scroll-locked='true'] {
   overscroll-behavior: none;
 }
 
-.bar-grow-y {
-  transform-origin: bottom;
-  animation: kpi-grow 520ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
-}
-
-.bar-grow-x {
-  transform-origin: left;
-  animation: bar-grow-x 460ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
-}
 
 
 /* ---------- 层级 ----------
@@ -405,9 +478,10 @@ body[data-scroll-locked='true'] {
 /* ---------- Leaflet 地图 ---------- */
 /* 底图走栅格瓦片，无法用 amap://styles/light|dark（那需要 JS API + Key）。
    这里用滤镜分别近似「月光银」与「幻影黑」：降饱和压掉橙色高速，
-   提亮到浅银灰；暗色则反相去色成近黑。彩色轨迹始终是视觉主体。 */
+   提亮到浅银灰；暗色则反相去色成近黑。彩色轨迹始终是视觉主体。
+   新配色偏冷，滤镜顺手把亮度抬一点、对比压一点，让群青与青柠更跳。 */
 .track-tiles {
-  filter: grayscale(0.35) saturate(0.45) contrast(0.9) brightness(1.1);
+  filter: grayscale(0.38) saturate(0.4) contrast(0.92) brightness(1.08);
 }
 
 [data-theme='dark'] .track-tiles {

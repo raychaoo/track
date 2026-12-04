@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MotionScope } from "@/components/motion/MotionScope";
 import { SurfaceCard } from "@/components/ui/surface-card";
 import type { MetricKey, YearRow } from "@/lib/data/metrics";
 import { cn } from "@/lib/utils";
@@ -51,7 +52,7 @@ export function YearChart({ rows }: { rows: YearRow[] }) {
               className={cn(
                 "rounded-full px-3 py-1.5 text-[11.5px] font-semibold transition-colors",
                 metric === m.key
-                  ? "bg-card text-foreground shadow-[0_1px_2px_rgba(35,33,29,0.08)]"
+                  ? "bg-card text-foreground shadow-[0_1px_2px_rgba(23,19,15,0.08)]"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -61,16 +62,18 @@ export function YearChart({ rows }: { rows: YearRow[] }) {
         </div>
       }
     >
+      {/* key={metric}：切换指标时重挂作用域，柱子会重新长一遍，
+          比让 width/height 走 transition 便宜，也更符合「换了一把尺子」的语义 */}
+      <MotionScope key={metric} className="contents">
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="w-full"
         role="img"
         aria-label={`各年度${active.label}对比`}
-      >
-        <defs>
+      >        <defs>
           <linearGradient id="yearBar" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#e08a66" />
-            <stop offset="100%" stopColor="#c9603f" />
+            <stop offset="0%" stopColor="#ff8a57" />
+            <stop offset="100%" stopColor="#d93a00" />
           </linearGradient>
         </defs>
 
@@ -106,7 +109,7 @@ export function YearChart({ rows }: { rows: YearRow[] }) {
               x2={W - PAD.right}
               y1={y(mean)}
               y2={y(mean)}
-              stroke="#dd7454"
+              stroke="#fc4c02"
               strokeOpacity="0.45"
               strokeDasharray="5 5"
             />
@@ -114,7 +117,7 @@ export function YearChart({ rows }: { rows: YearRow[] }) {
               x={W - PAD.right}
               y={y(mean) - 6}
               textAnchor="end"
-              className="fill-[#a94e2b] text-[9.5px]"
+              className="fill-[#d93a00] text-[9.5px]"
             >
               均值 {mean >= 1000 ? `${(mean / 1000).toFixed(1)}k` : Math.round(mean)}
             </text>
@@ -135,6 +138,7 @@ export function YearChart({ rows }: { rows: YearRow[] }) {
           return (
             <g key={row.year} className="group">
               <rect
+                data-grow="y"
                 x={cx - barW / 2}
                 y={PAD.top + plotH - barH}
                 width={barW}
@@ -186,7 +190,8 @@ export function YearChart({ rows }: { rows: YearRow[] }) {
               <span className="tabular-nums text-muted-foreground">{row.year}</span>
               <span className="h-1.5 overflow-hidden rounded-full bg-surface-3">
                 <span
-                  className="block h-full rounded-full bg-gradient-to-r from-cycling to-brand transition-[width] duration-500"
+                  data-grow="x"
+                  className="block h-full rounded-full bg-gradient-to-r from-cycling to-brand"
                   style={{ width: `${pct}%` }}
                 />
               </span>
@@ -206,12 +211,19 @@ export function YearChart({ rows }: { rows: YearRow[] }) {
         <span>
           虚线为均值 · {active.label}共{" "}
           <strong className="font-semibold tabular-nums text-foreground/80">
-            {Math.round(values.reduce((s, v) => s + v, 0))}
+            <span
+              data-count
+              data-value={Math.round(values.reduce((s, v) => s + v, 0))}
+              data-decimals={0}
+            >
+              {Math.round(values.reduce((s, v) => s + v, 0))}
+            </span>
           </strong>{" "}
           {active.unit}
         </span>
         <span>{rows.reduce((s, r) => s + r.count, 0)} 次活动</span>
       </div>
+      </MotionScope>
     </SurfaceCard>
   );
 }

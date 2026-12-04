@@ -1,4 +1,4 @@
-import type { TrackPoint } from "@/lib/types";
+﻿import type { TrackPoint } from "@/lib/types";
 
 /**
  * 详情页「轨迹数据剖面」的数据层。
@@ -27,13 +27,13 @@ export const PROFILE_ORDER: ProfileKey[] = [
 ];
 
 export const PROFILE_META: Record<ProfileKey, ProfileMeta> = {
-  speed: { label: "速度", unit: "km/h", color: "var(--series-speed, #4f6f7d)", digits: 1 },
-  power: { label: "功率", unit: "W", color: "var(--series-power, #b08a4f)", digits: 0 },
-  cadence: { label: "踏频", unit: "rpm", color: "var(--series-cadence, #4f8a80)", digits: 0 },
-  temp: { label: "温度", unit: "°C", color: "var(--series-temp, #b9795c)", digits: 1 },
-  hr: { label: "心率", unit: "bpm", color: "var(--series-hr, #c0674a)", digits: 0 },
-  grad: { label: "坡度", unit: "%", color: "var(--series-grad, #8a6f9e)", digits: 1 },
-  ele: { label: "海拔", unit: "m", color: "var(--series-ele, #6e7a55)", digits: 0 },
+  speed: { label: "速度", unit: "km/h", color: "var(--series-speed, #fc4c02)", digits: 1 },
+  power: { label: "功率", unit: "W", color: "var(--series-power, #7c5cf0)", digits: 0 },
+  cadence: { label: "踏频", unit: "rpm", color: "var(--series-cadence, #0f8b7e)", digits: 0 },
+  temp: { label: "温度", unit: "°C", color: "var(--series-temp, #e0a11b)", digits: 1 },
+  hr: { label: "心率", unit: "bpm", color: "var(--series-hr, #d9264a)", digits: 0 },
+  grad: { label: "坡度", unit: "%", color: "var(--series-grad, #7d8f6d)", digits: 1 },
+  ele: { label: "海拔", unit: "m", color: "var(--series-ele, #2d6cdf)", digits: 0 },
 };
 
 export interface ProfileSeries extends ProfileMeta {

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LatLngBounds, LayerGroup, Map as LeafletMap, Polyline, CircleMarker } from "leaflet";
@@ -15,19 +15,19 @@ import type { MapRoute, MapRouteWithPoints, PlaybackState, TrackMapProps } from 
 export type { MapRoute, MapRouteWithPoints, PlaybackState, TrackMapProps };
 
 const COLOR: Record<string, string> = {
-  cycling: "#c0674a",
-  hiking: "#6e7a55",
-  other: "#5e7480",
+  cycling: "#fc4c02",
+  hiking: "#0f8b7e",
+  other: "#2d6cdf",
 };
 
-const GHOST_COLOR = "#8ca3b0";
+const GHOST_COLOR = "#a89b8d";
 
 /** 未选中轨迹保留运动类型色，用低透明度退到背景，避免选中后整张图只剩一条线 */
 const MUTED_OPACITY = 0.4;
-/** 荧光叠加：全部轨迹共用的暖橙，外圈再套一层更深的晕 */
-const GLOW_LINE = "#ef7a3f";
-const GLOW_ACTIVE = "#ff9a62";
-const GLOW_HALO = "#ff5a2a";
+/** 荧光叠加：深蓝晕 + 青柠芯，浅银瓦片和反相暗瓦片上都立得住 */
+const GLOW_LINE = "#ffb020";
+const GLOW_ACTIVE = "#ffd98a";
+const GLOW_HALO = "#0f8b7e";
 
 function LeafletTrackMap({
   routes,
@@ -259,7 +259,7 @@ function LeafletTrackMap({
           radius: 7,
           color: "#ffffff",
           weight: 2.5,
-          fillColor: "#dd7454",
+          fillColor: "#fc4c02",
           opacity: 0,
           fillOpacity: 0,
         }).addTo(map);
@@ -418,7 +418,7 @@ function LeafletTrackMap({
 
     // 底图路网本身就是橙色系，细线会和道路糊在一起；先描一圈暖白边再压原色
     L.polyline(latlngs, {
-      color: "#f6f1e8",
+      color: "#f7f5f2",
       weight: 9.5,
       opacity: 0.95,
       lineCap: "round",

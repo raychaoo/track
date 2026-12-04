@@ -64,7 +64,7 @@ export function SplitsPanel({
                 className={cn(
                   "rounded-full px-[9px] py-1 text-[10.5px] transition-colors",
                   active
-                    ? "bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(35,33,29,0.12)]"
+                    ? "bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(23,19,15,0.12)]"
                     : "font-medium text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -114,6 +114,7 @@ export function SplitsPanel({
                   </span>
                   <span className="hidden h-1.5 overflow-hidden rounded-full bg-surface-3 sm:block">
                     <span
+                      data-grow="x"
                       className={cn(
                         "block h-full rounded-full",
                         isBest ? "bg-[var(--brand)]" : "bg-muted-foreground/40"
@@ -148,10 +149,18 @@ export function SplitsPanel({
 
           <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/50 pt-2.5 text-[10px] text-muted-foreground">
             <span>
-              最快 {best ? best.speed.toFixed(1) : "—"} km/h
+              最快{" "}
+              <span data-count data-value={best?.speed ?? 0} data-decimals={1}>
+                {best ? best.speed.toFixed(1) : "—"}
+              </span>{" "}
+              km/h
             </span>
             <span>
-              最慢 {worst ? worst.speed.toFixed(1) : "—"} km/h
+              最慢{" "}
+              <span data-count data-value={worst?.speed ?? 0} data-decimals={1}>
+                {worst ? worst.speed.toFixed(1) : "—"}
+              </span>{" "}
+              km/h
             </span>
             <span>
               分段 {step} km · 共 {rows.length} 段

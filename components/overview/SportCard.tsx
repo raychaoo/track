@@ -16,6 +16,7 @@ export function SportCard({ shares, total }: { shares: SportShare[]; total: numb
         {shares.map((s) => (
           <span
             key={s.sport}
+            data-grow="x"
             className="rounded-full"
             style={{ flexGrow: Math.max(0.02, s.share), background: COLOR[s.sport] }}
             title={`${SPORT_LABEL[s.sport]} ${Math.round(s.share * 100)}%`}
@@ -39,10 +40,18 @@ export function SportCard({ shares, total }: { shares: SportShare[]; total: numb
               <span className="text-[11px] font-medium text-muted-foreground">{s.count} 次</span>
             </span>
             <span className="text-[11px] tabular-nums text-muted-foreground">
-              ↑ {formatNumber(s.elevationGainM, 0)} m
+              ↑{" "}
+              <b className="font-medium">
+                <span data-count data-value={s.elevationGainM} data-decimals={0}>
+                  {formatNumber(s.elevationGainM, 0)}
+                </span>
+              </b>{" "}
+              m
             </span>
             <span className="flex items-baseline justify-end gap-1 text-[12.5px] font-semibold tabular-nums">
-              {formatNumber(s.distanceKm, 1)}
+              <span data-count data-value={s.distanceKm} data-decimals={1}>
+                {formatNumber(s.distanceKm, 1)}
+              </span>
               <i className="text-[10px] font-medium not-italic text-muted-foreground">km</i>
             </span>
           </li>
@@ -54,7 +63,10 @@ export function SportCard({ shares, total }: { shares: SportShare[]; total: numb
           TOTAL
         </span>
         <strong className="text-[12.5px] font-semibold tabular-nums">
-          {formatNumber(total, 1)} km
+          <span data-count data-value={total} data-decimals={1}>
+            {formatNumber(total, 1)}
+          </span>{" "}
+          km
         </strong>
       </div>
     </SurfaceCard>

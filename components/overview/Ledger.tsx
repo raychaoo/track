@@ -115,7 +115,9 @@ export function Ledger({
                   </span>
                 </span>
                 <span className="flex items-baseline justify-end gap-1 text-[13px] font-semibold tabular-nums">
-                  {formatNumber(a.distanceKm, 1)}
+                  <span data-count data-value={a.distanceKm} data-decimals={1}>
+                    {formatNumber(a.distanceKm, 1)}
+                  </span>
                   <i className="text-[9.5px] font-medium not-italic text-muted-foreground">km</i>
                 </span>
                 <span className="text-right text-[11.5px] tabular-nums text-muted-foreground max-sm:hidden">

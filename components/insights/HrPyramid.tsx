@@ -30,12 +30,16 @@ export function HrPyramid({ zones }: { zones: HrZone[] }) {
             <span className="text-[10px] tabular-nums text-muted-foreground">{zone.range}</span>
             <span className="h-2 overflow-hidden rounded-full bg-surface-3">
               <span
-                className="bar-grow-x block h-full rounded-full"
+                data-grow="x"
+                className="block h-full rounded-full"
                 style={{ width: `${Math.max(1, (zone.pct / max) * 100)}%`, background: zone.color }}
               />
             </span>
             <span className="text-right text-[10.5px] font-semibold tabular-nums">
-              {zone.pct.toFixed(0)}%
+              <span data-count data-value={zone.pct} data-decimals={0}>
+                {zone.pct.toFixed(0)}
+              </span>
+              %
             </span>
             <span className="text-right text-[10px] tabular-nums text-muted-foreground">
               {duration(zone.seconds)}
@@ -49,9 +53,20 @@ export function HrPyramid({ zones }: { zones: HrZone[] }) {
           POLARIZATION
         </span>
         <span className="text-[11px] text-muted-foreground">
-          低强度 <b className="font-semibold tabular-nums text-foreground/80">{easy.toFixed(0)}%</b>
+          低强度{" "}
+          <b className="font-semibold tabular-nums text-foreground/80">
+            <span data-count data-value={easy} data-decimals={0}>
+              {easy.toFixed(0)}
+            </span>
+            %
+          </b>
           {" · "}高强度{" "}
-          <b className="font-semibold tabular-nums text-foreground/80">{hard.toFixed(0)}%</b>
+          <b className="font-semibold tabular-nums text-foreground/80">
+            <span data-count data-value={hard} data-decimals={0}>
+              {hard.toFixed(0)}
+            </span>
+            %
+          </b>
         </span>
       </div>
     </SurfaceCard>

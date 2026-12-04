@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import Link from "next/link";
 import { AbilityScatter } from "@/components/insights/AbilityScatter";
 import { CityBoard } from "@/components/insights/CityBoard";
@@ -8,6 +8,7 @@ import { ExploreCard } from "@/components/insights/ExploreCard";
 import { GearBoard } from "@/components/insights/GearBoard";
 import { HrPyramid } from "@/components/insights/HrPyramid";
 import { LoadChart } from "@/components/insights/LoadChart";
+import { MotionScope } from "@/components/motion/MotionScope";
 import { Button } from "@/components/ui/button";
 import { listCardsCached, listSummariesCached } from "@/lib/db";
 import {
@@ -34,8 +35,8 @@ export default async function InsightsPage() {
   const cycling = efSeries(list, "cycling");
   const hiking = efSeries(list, "hiking");
   const series = [
-    { label: "骑行", color: "#dd7454", ...cycling },
-    { label: "徒步", color: "#6e7a55", dashed: true, ...hiking },
+    { label: "骑行", color: "#fc4c02", ...cycling },
+    { label: "徒步", color: "#0f8b7e", dashed: true, ...hiking },
   ].filter((s) => s.points.length > 0);
 
   const load = weeklyLoad(list, 12);
@@ -46,7 +47,7 @@ export default async function InsightsPage() {
   const latest = list[0];
 
   return (
-    <div className="pt-6 max-sm:pt-[18px]">
+    <MotionScope className="pt-6 max-sm:pt-[18px]" selector=":scope > *, :scope > div > *">
       <header className="mb-5 flex items-end justify-between gap-5 max-sm:flex-col max-sm:items-start">
         <div>
           <span className="inline-flex items-center gap-[7px] rounded-full border border-border/80 bg-card py-1 pr-3 pl-2.5 text-[11.5px] font-semibold text-foreground/80 shadow-[var(--shadow-soft)]">
@@ -98,6 +99,6 @@ export default async function InsightsPage() {
       <div className="mt-3.5">
         <GearBoard activities={list} />
       </div>
-    </div>
+    </MotionScope>
   );
 }

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import Link from "next/link";
 import { Heatmap } from "@/components/overview/Heatmap";
 import { InsightStrip } from "@/components/overview/InsightStrip";
@@ -8,6 +8,7 @@ import { RecordsCard } from "@/components/overview/RecordsCard";
 import { SportCard } from "@/components/overview/SportCard";
 import { YearChart } from "@/components/overview/YearChart";
 import { KpiPanel } from "@/components/kpi/KpiPanel";
+import { MotionScope } from "@/components/motion/MotionScope";
 import { Button } from "@/components/ui/button";
 import { listCardsCached, listSummariesCached } from "@/lib/db";
 import {
@@ -128,7 +129,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
   }));
 
   return (
-    <div className="pt-6 max-sm:pt-[18px]">
+    <MotionScope className="pt-6 max-sm:pt-[18px]">
       <section className="mb-5 flex items-end justify-between gap-6 max-sm:flex-col max-sm:items-start max-sm:gap-4">
         <div className="min-w-0">
           <span className="inline-flex items-center gap-[7px] rounded-full border border-border/80 bg-card py-1 pr-3 pl-2.5 text-[11.5px] font-semibold text-foreground/80 shadow-[var(--shadow-soft)]">
@@ -179,6 +180,6 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
       <div className="mt-3.5">
         <Ledger activities={ledgerRows} />
       </div>
-    </div>
+    </MotionScope>
   );
 }

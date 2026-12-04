@@ -19,12 +19,17 @@ export function ClimbMix({ buckets }: { buckets: ClimbBucket[] }) {
                 <span className="text-[10px] text-muted-foreground">{b.hint}</span>
               </div>
               <span className="text-[10.5px] tabular-nums text-muted-foreground">
-                {b.count} 次 · {formatNumber(b.distanceKm, 0)} km
+                {b.count} 次 ·{" "}
+                <span data-count data-value={b.distanceKm} data-decimals={0}>
+                  {formatNumber(b.distanceKm, 0)}
+                </span>{" "}
+                km
               </span>
             </div>
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-3">
               <span
-                className="bar-grow-x block h-full rounded-full"
+                data-grow="x"
+                className="block h-full rounded-full"
                 style={{
                   width: `${Math.max(1, (b.distanceKm / Math.max(1, buckets.reduce((s, x) => s + x.distanceKm, 0))) * 100)}%`,
                   background: b.color,

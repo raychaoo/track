@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SurfaceCard } from "@/components/ui/surface-card";
@@ -207,7 +207,7 @@ export function ProfileChart({ points, distanceKm, maxAltitude, avgHr, avgSpeed 
                     title={`${series.label} · 均值 ${formatValue(series.avg, series.digits)} ${series.unit} · 范围 ${formatValue(series.min, series.digits)}–${formatValue(series.max, series.digits)} ${series.unit}`}
                     className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition-colors ${
                       on
-                        ? "bg-card text-foreground shadow-[0_1px_2px_rgba(35,33,29,0.08)]"
+                        ? "bg-card text-foreground shadow-[0_1px_2px_rgba(23,19,15,0.08)]"
                         : "text-muted-foreground/60 hover:text-foreground"
                     }`}
                   >
@@ -259,8 +259,8 @@ export function ProfileChart({ points, distanceKm, maxAltitude, avgHr, avgSpeed 
           >
             <defs>
               <linearGradient id="profile-ele-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--series-ele, #6e7a55)" stopOpacity="0.2" />
-                <stop offset="100%" stopColor="var(--series-ele, #6e7a55)" stopOpacity="0.01" />
+                <stop offset="0%" stopColor="var(--series-ele, #0f8b7e)" stopOpacity="0.2" />
+                <stop offset="100%" stopColor="var(--series-ele, #0f8b7e)" stopOpacity="0.01" />
               </linearGradient>
             </defs>
 
@@ -350,7 +350,7 @@ export function ProfileChart({ points, distanceKm, maxAltitude, avgHr, avgSpeed 
 
           {hoverIndex !== null && hoveredKm !== null ? (
             <div
-              className="pointer-events-none absolute top-1 z-10 min-w-[136px] rounded-xl border border-border/70 bg-card/95 px-2.5 py-2 shadow-[var(--shadow-soft)] backdrop-blur-sm"
+              className="glass-panel-strong pointer-events-none absolute top-1 z-10 min-w-[136px] rounded-xl px-2.5 py-2"
               style={{ left: `${hoverPct}%`, transform: tooltipTransform }}
             >
               <div className="mb-1 text-[9.5px] font-semibold tabular-nums text-muted-foreground">

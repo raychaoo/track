@@ -8,10 +8,10 @@ import { cn } from "@/lib/utils";
 
 const LEVEL_CLASS = [
   "bg-surface-3/60",
-  "bg-[#f6e2d8] dark:bg-[#3a2a22]",
-  "bg-[#eec3b0] dark:bg-[#5a3a2c]",
-  "bg-[#e39a7c] dark:bg-[#8a4b33]",
-  "bg-[#c9603f] dark:bg-[#e08a66]",
+  "bg-[#ffe4d4] dark:bg-[#2a1710]",
+  "bg-[#ffc0a0] dark:bg-[#4a2415]",
+  "bg-[#ff8f5c] dark:bg-[#8a3a18]",
+  "bg-[#fc4c02] dark:bg-[#ff7a45]",
 ];
 
 const WEEKDAY = ["一", "", "三", "", "五", "", "日"];
@@ -75,7 +75,7 @@ export function Heatmap({ weeks, months, count }: Props) {
                 className={cn(
                   "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
                   mode === value
-                    ? "bg-card text-foreground shadow-[0_1px_2px_rgba(35,33,29,0.08)]"
+                    ? "bg-card text-foreground shadow-[0_1px_2px_rgba(23,19,15,0.08)]"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -129,6 +129,8 @@ export function Heatmap({ weeks, months, count }: Props) {
                           <button
                             key={day.date}
                             type="button"
+                            data-pop="dense"
+                            data-pop-delay={ci * 0.008}
                             onClick={() => setPicked(day)}
                             title={`${day.date} · ${day.count ? `${formatNumber(day.km, 1)} km / ${day.count} 次` : "无活动"}`}
                             aria-label={`${day.date}，${day.count ? `${formatNumber(day.km, 1)} 公里，${day.count} 次活动` : "无活动"}`}
@@ -180,7 +182,8 @@ export function Heatmap({ weeks, months, count }: Props) {
               <div key={m.key} className="group flex flex-1 flex-col items-center gap-1.5">
                 <div className="flex w-full flex-1 items-end">
                   <div
-                    className="w-full rounded-t-md bg-gradient-to-b from-[#e08a66] to-cycling transition-all group-hover:from-[#e8967a]"
+                    data-grow="y"
+                    className="w-full rounded-t-md bg-gradient-to-b from-[#ff8a57] to-cycling transition-all group-hover:from-[#ff9d70]"
                     style={{ height: `${Math.max(2, (m.km / max) * 100)}%` }}
                     title={`${m.label} · ${formatNumber(m.km, 1)} km`}
                   />

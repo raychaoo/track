@@ -18,7 +18,13 @@ export function InsightStrip({ efNow, efAll, load, explore }: Props) {
       <Link href="/insights" className={`${CELL} group hover:bg-secondary/60`}>
         <small className="text-[10.5px] font-semibold text-muted-foreground">当前 EF</small>
         <strong className="flex items-baseline gap-1 text-[22px] leading-tight font-semibold tracking-[-0.02em] tabular-nums">
-          {efNow ? efNow.toFixed(1) : "—"}
+          {efNow ? (
+            <span data-count data-value={efNow} data-decimals={1}>
+              {efNow.toFixed(1)}
+            </span>
+          ) : (
+            "—"
+          )}
         </strong>
         <em className="text-[11px] not-italic text-muted-foreground">骑行均值 {efAll.toFixed(1)}</em>
       </Link>
@@ -26,7 +32,9 @@ export function InsightStrip({ efNow, efAll, load, explore }: Props) {
       <Link href="/insights" className={`${CELL} hover:bg-secondary/60`}>
         <small className="text-[10.5px] font-semibold text-muted-foreground">近 7 天负荷</small>
         <strong className="flex items-baseline gap-1 text-[22px] leading-tight font-semibold tracking-[-0.02em] tabular-nums">
-          {Math.round(load)}
+          <span data-count data-value={Math.round(load)} data-decimals={0}>
+            {Math.round(load)}
+          </span>
         </strong>
         <em className="text-[11px] not-italic text-muted-foreground">TRIMP</em>
       </Link>
@@ -34,7 +42,9 @@ export function InsightStrip({ efNow, efAll, load, explore }: Props) {
       <Link href="/insights" className={`${CELL} hover:bg-secondary/60`}>
         <small className="text-[10.5px] font-semibold text-muted-foreground">新探索</small>
         <strong className="flex items-baseline gap-1 text-[22px] leading-tight font-semibold tracking-[-0.02em] tabular-nums">
-          {formatNumber(explore.newKm, 0)}
+          <span data-count data-value={explore.newKm} data-decimals={0}>
+            {formatNumber(explore.newKm, 0)}
+          </span>
           <i className="text-[11px] font-medium not-italic text-muted-foreground">km</i>
         </strong>
         <em className="text-[11px] not-italic text-muted-foreground">
@@ -44,7 +54,7 @@ export function InsightStrip({ efNow, efAll, load, explore }: Props) {
 
       <Link
         href="/insights"
-        className="flex items-center gap-2 rounded-[22px] bg-[var(--brand-soft)] px-5 text-[12.5px] font-semibold text-brand-ink transition-colors hover:bg-brand/20 max-lg:col-span-3 max-sm:col-span-2 max-sm:justify-center max-sm:py-3.5"
+        className="flex items-center gap-2 rounded-[22px] border border-brand/20 bg-[var(--brand-soft)] px-5 text-[12.5px] font-semibold text-brand-ink transition-colors hover:bg-brand/20 max-lg:col-span-3 max-sm:col-span-2 max-sm:justify-center max-sm:py-3.5"
       >
         训练分析
         <svg viewBox="0 0 16 16" className="size-3.5" fill="none" aria-hidden="true">

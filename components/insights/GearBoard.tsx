@@ -44,7 +44,9 @@ export function GearBoard({ activities }: { activities: ActivitySummary[] }) {
               </div>
               <div className="mt-0.5 truncate text-[12px] font-semibold">{gear.name}</div>
               <div className="mt-1.5 flex items-baseline gap-1 text-[20px] font-semibold tracking-[-0.02em] tabular-nums">
-                {formatNumber(km, 0)}
+                <span data-count data-value={km} data-decimals={0}>
+                  {formatNumber(km, 0)}
+                </span>
                 <i className="text-[9.5px] font-medium not-italic text-muted-foreground">
                   km 累计
                 </i>
@@ -66,6 +68,7 @@ export function GearBoard({ activities }: { activities: ActivitySummary[] }) {
                       </div>
                       <div className="mt-1 h-[3px] overflow-hidden rounded-full bg-surface-3">
                         <span
+                          data-grow="x"
                           className="block h-full rounded-full"
                           style={{
                             width: `${Math.max(2, pct)}%`,

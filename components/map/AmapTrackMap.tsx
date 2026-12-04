@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MapRouteWithPoints, TrackMapProps } from "./types";
@@ -10,18 +10,19 @@ import { resolvePoints } from "@/lib/map/outline";
 import { cn } from "@/lib/utils";
 
 const COLOR: Record<string, string> = {
-  cycling: "#c0674a",
-  hiking: "#6e7a55",
-  other: "#5e7480",
+  cycling: "#fc4c02",
+  hiking: "#0f8b7e",
+  other: "#2d6cdf",
 };
 
-const GHOST_COLOR = "#8ca3b0";
+const GHOST_COLOR = "#a89b8d";
 /** 未选中轨迹保留运动类型色，用低透明度退到背景，避免选中后整张图只剩一条线 */
 const MUTED_OPACITY = 0.38;
-const GLOW_LINE = "#ef7a3f";
-const GLOW_ACTIVE = "#ff9a62";
-const GLOW_HALO = "#ff5a2a";
-const HIGHLIGHT_CASING = "#f6f1e8";
+/** 荧光叠加：深蓝晕 + 青柠芯，浅银瓦片和反相暗瓦片上都立得住 */
+const GLOW_LINE = "#ffb020";
+const GLOW_ACTIVE = "#ffd98a";
+const GLOW_HALO = "#0f8b7e";
+const HIGHLIGHT_CASING = "#f7f5f2";
 
 /** AMap.Polyline 的实例类型太宽，这里只约束我们会用到的部分 */
 interface AMapPolyline {
@@ -311,7 +312,7 @@ export function AmapTrackMap({
           radius: 7,
           strokeColor: "#ffffff",
           strokeWeight: 2.5,
-          fillColor: "#dd7454",
+          fillColor: "#fc4c02",
           fillOpacity: 1,
           zIndex: 60,
           bubble: false,

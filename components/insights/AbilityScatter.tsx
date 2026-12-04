@@ -76,6 +76,7 @@ export function AbilityScatter({ activities }: { activities: ActivitySummary[] }
         {list.map((a) => (
           <g key={a.slug}>
             <circle
+              data-pop
               cx={x(a.distanceKm)}
               cy={y(a.elevationGainM ?? 0)}
               r={r(a.avgSpeedKmh ?? 0)}

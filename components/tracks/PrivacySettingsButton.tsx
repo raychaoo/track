@@ -125,7 +125,7 @@ export function PrivacySettingsButton({
                   </p>
                 </div>
               )}
-              <span className="pointer-events-none absolute top-2.5 left-2.5 rounded-full border border-border/70 bg-card/90 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground backdrop-blur">
+              <span className="glass-panel-strong pointer-events-none absolute top-2.5 left-2.5 rounded-full px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">
                 访客预览
               </span>
             </div>

@@ -46,7 +46,9 @@ export function EfTrend({ series }: { series: EfSeriesInput[] }) {
       desc="EF = 平均速度 ÷ 平均心率 × 100，上升代表同等心率下更快"
       action={
         <span className="text-[26px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
-          {primary.latest.toFixed(1)}
+          <span data-count data-value={primary.latest} data-decimals={1}>
+            {primary.latest.toFixed(1)}
+          </span>
           <i className="ml-1.5 text-[10.5px] font-medium not-italic text-muted-foreground">
             最新骑行 EF
           </i>
@@ -83,9 +85,11 @@ export function EfTrend({ series }: { series: EfSeriesInput[] }) {
                 strokeWidth="2"
                 strokeDasharray={s.dashed ? "5 5" : undefined}
                 strokeLinecap="round"
+                // 虚线本身就是 dasharray，再描绘会把手感毁掉，只让实线描一次
+                data-draw={s.dashed ? undefined : true}
               />
               {s.points.map((p, i) => (
-                <circle key={p.key} cx={x(i)} cy={y(p.ef)} r="3" fill={s.color} />
+                <circle key={p.key} cx={x(i)} cy={y(p.ef)} r="3" fill={s.color} data-pop />
               ))}
               <text
                 x={x(s.points.length - 1) - 4}

@@ -14,7 +14,7 @@ export function SportLegend({
   return (
     <div
       className={cn(
-        "pointer-events-none flex gap-2 rounded-full border border-border/70 bg-card/85 px-3 py-1.5 text-[10.5px] font-semibold backdrop-blur",
+        "glass-panel pointer-events-none flex gap-2 rounded-full px-3 py-1.5 text-[10.5px] font-semibold",
         className
       )}
     >

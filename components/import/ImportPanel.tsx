@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -451,7 +451,7 @@ export function ImportPanel() {
               : "border-[color-mix(in_srgb,var(--brand)_28%,transparent)] bg-secondary/25"
           )}
         >
-          <span className="grid size-12 flex-none place-items-center rounded-full bg-[var(--brand-soft)] text-brand-ink shadow-[0_0_0_8px_rgba(221,116,84,0.05)] max-sm:size-10">
+          <span className="grid size-12 flex-none place-items-center rounded-full bg-[var(--brand-soft)] text-brand-ink shadow-[0_0_0_8px_rgba(252,76,2,0.05)] max-sm:size-10">
             {phase === "parsing" ? (
               <Loader2 className="size-5 animate-spin" aria-hidden="true" />
             ) : (
@@ -488,7 +488,7 @@ export function ImportPanel() {
             <Button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="h-8 rounded-full px-4 text-[11.5px] shadow-[0_8px_20px_-10px_rgba(221,116,84,0.95)]"
+              className="h-8 rounded-full px-4 text-[11.5px] shadow-[0_8px_20px_-10px_rgba(252,76,2,0.95)]"
             >
               选择文件
             </Button>
@@ -836,7 +836,7 @@ export function ImportPanel() {
                   type="button"
                   onClick={confirmImport}
                   disabled={!preview || !form.title.trim() || busy}
-                  className="h-10 w-full rounded-[11px] text-[12.5px] font-semibold shadow-[0_12px_30px_-16px_rgba(221,116,84,0.95)]"
+                  className="h-10 w-full rounded-[11px] text-[12.5px] font-semibold shadow-[0_12px_30px_-16px_rgba(252,76,2,0.95)]"
                 >
                   {phase === "saving" ? (
                     <>

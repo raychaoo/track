@@ -91,10 +91,10 @@ export function TrackMapPanel({ route, ghost = null, zoomControls }: Props) {
       />
 
       <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
-        <span className="rounded-full border border-border/70 bg-card/85 px-2.5 py-1 text-[10.5px] font-semibold text-muted-foreground backdrop-blur">
+        <span className="glass-panel rounded-full px-2.5 py-1 text-[10.5px] font-semibold text-muted-foreground">
           着色
         </span>
-        <div className="flex gap-0.5 rounded-full border border-border/70 bg-card/85 p-0.5 backdrop-blur">
+        <div className="glass-panel flex gap-0.5 rounded-full p-0.5">
           {MODES.map((item) => (
             <button
               key={item.value}
@@ -128,13 +128,13 @@ export function TrackMapPanel({ route, ghost = null, zoomControls }: Props) {
       ) : null}
 
       {ghost ? (
-        <div className="pointer-events-none absolute top-3 left-3 z-10 rounded-full border border-border/70 bg-card/85 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground backdrop-blur">
+        <div className="glass-panel pointer-events-none absolute top-3 left-3 z-10 rounded-full px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">
           虚线 = {ghost.label}
         </div>
       ) : null}
 
       {/* 回放控制条 */}
-      <div className="absolute inset-x-3 bottom-3 z-10 flex items-center gap-3 rounded-full border border-border/70 bg-card/90 px-3 py-2 backdrop-blur">
+      <div className="glass-panel absolute inset-x-3 bottom-3 z-10 flex items-center gap-3 rounded-full px-3 py-2">
         <button
           type="button"
           onClick={() => setPlaying((v) => !v)}

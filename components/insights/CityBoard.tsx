@@ -23,13 +23,19 @@ export function CityBoard({ rows }: { rows: CityRow[] }) {
             </div>
             <div className="mt-1 h-[3px] overflow-hidden rounded-full bg-surface-3">
               <span
-                className="bar-grow-x block h-full rounded-full bg-cycling"
+                data-grow="x"
+                className="block h-full rounded-full bg-cycling"
                 style={{ width: `${Math.max(2, (row.km / max) * 100)}%` }}
               />
             </div>
             <div className="mt-1 flex items-baseline justify-between text-[10px] tabular-nums text-muted-foreground">
               <span>
-                <b className="font-semibold text-foreground/80">{formatNumber(row.km, 1)}</b> km
+                <b className="font-semibold text-foreground/80">
+                  <span data-count data-value={row.km} data-decimals={1}>
+                    {formatNumber(row.km, 1)}
+                  </span>
+                </b>{" "}
+                km
               </span>
               <span>最近 {formatDate(row.lastDate)}</span>
             </div>

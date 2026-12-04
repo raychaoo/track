@@ -6,7 +6,12 @@ export function RecordsCard({ records }: { records: RecordItem[] }) {
   return (
     <SurfaceCard title="个人纪录" desc="当前筛选条件下的极值" contentClassName="flex flex-col pt-3 pb-4">
       <ul className="flex flex-col">
-        {records.map((r) => (
+        {records.map((r) => {
+          // value 已经是格式化好的字符串（"128.2" / "185"），这里反解出数值与位数，
+          // 让纪录卡也能滚动，而不是从 RecordItem 再把原始数字透传一路
+          const raw = Number(r.value);
+          const decimals = r.value.includes(".") ? 1 : 0;
+          return (
           <li key={r.label}>
             <Link
               href={r.slug ? `/tracks/${r.slug}` : "#"}
@@ -26,14 +31,17 @@ export function RecordsCard({ records }: { records: RecordItem[] }) {
                 </span>
               </span>
               <span className="flex flex-none items-baseline gap-1 text-[16px] font-semibold tracking-[-0.02em] tabular-nums">
-                {r.value}
+                <span data-count data-value={raw} data-decimals={decimals}>
+                  {r.value}
+                </span>
                 <i className="text-[10px] font-medium not-italic text-muted-foreground">
                   {r.unit}
                 </i>
               </span>
             </Link>
           </li>
-        ))}
+          );
+        })}
       </ul>
     </SurfaceCard>
   );

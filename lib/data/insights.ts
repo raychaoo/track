@@ -92,11 +92,11 @@ export interface HrZone {
 }
 
 const ZONE_STYLE = [
-  { code: "Z1", name: "恢复", color: "#9b9588" },
-  { code: "Z2", name: "有氧", color: "#6e7a55" },
-  { code: "Z3", name: "节奏", color: "#5e7480" },
-  { code: "Z4", name: "乳酸", color: "#b08a4f" },
-  { code: "Z5", name: "极限", color: "#c0674a" },
+  { code: "Z1", name: "恢复", color: "#a89b8d" },
+  { code: "Z2", name: "有氧", color: "#0f8b7e" },
+  { code: "Z3", name: "节奏", color: "#2d6cdf" },
+  { code: "Z4", name: "乳酸", color: "#e0a11b" },
+  { code: "Z5", name: "极限", color: "#d9264a" },
 ];
 
 /** 心率储备（Karvonen）分档，Z1 到 Z5 */
@@ -180,15 +180,15 @@ export interface ClimbBucket {
 /** 爬坡密度：爬升 / 距离（m/km） */
 export function climbBuckets(list: ActivitySummary[]): ClimbBucket[] {
   const defs = [
-    { key: "flat", label: "平路巡航", hint: "< 8 m/km", test: (g: number) => g < 8, color: "#c0674a" },
+    { key: "flat", label: "平路巡航", hint: "< 8 m/km", test: (g: number) => g < 8, color: "#0f8b7e" },
     {
       key: "rolling",
       label: "起伏丘陵",
       hint: "8–15 m/km",
       test: (g: number) => g >= 8 && g < 15,
-      color: "#b08a4f",
+      color: "#e0a11b",
     },
-    { key: "climb", label: "硬核爬坡", hint: "> 15 m/km", test: (g: number) => g >= 15, color: "#6e7a55" },
+    { key: "climb", label: "硬核爬坡", hint: "> 15 m/km", test: (g: number) => g >= 15, color: "#d9264a" },
   ];
 
   return defs.map((d) => {
