@@ -37,14 +37,20 @@ export function middleware(request: NextRequest) {
   const cacheable = isNavigation && wantsHtml && !isAdmin;
 
   const response = NextResponse.next();
-  response.headers.set(
-    "Cache-Control",
-    cacheable
-      ? // 浏览器每次回源确认（max-age=0），边缘缓存 60s；
-        // stale-while-revalidate 让回源偶发失败时仍能给出旧页面
-        "public, max-age=0, s-maxage=60, stale-while-revalidate=600"
-      : "private, no-store"
-  );
+  // Next 会给 HTML 打上 `Vary: rsc, next-router-state-tree, ...`；
+  // Workers Caching 会按 Vary 存多份变体（RSC 请求是 no-store，不会写入），
+  // 这里保持原样即可，不再尝试改写。
+  if (cacheable) {
+    // 关键：边缘新鲜期必须用 max-age，不能用 s-maxage —— 后者会按 RFC 9111
+    // 关掉 stale-while-revalidate / stale-if-error。stale-if-error 让我们在
+    // Worker 偶发 1102 时继续吐旧页面，而不是给访客一个错误页。
+    response.headers.set(
+      "Cache-Control",
+      "public, max-age=60, stale-while-revalidate=600, stale-if-error=86400"
+    );
+  } else {
+    response.headers.set("Cache-Control", "private, no-store");
+  }
   return response;
 }
 

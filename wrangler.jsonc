@@ -54,5 +54,13 @@
   ],
   "observability": {
     "enabled": true
+  },
+  // Workers Caching（2026 GA）：请求进 Worker 之前先查缓存，命中时 Worker 完全不执行。
+  // 这是免费套餐 10ms CPU 下唯一能真正把并发拉起来的开关 —— zone 级 Cache Rules
+  // 管的是另一个缓存，对 Worker 响应无效。
+  // cross_version_cache：把版本从缓存键里去掉，部署不清空缓存（TTL 只有 60s，可接受）。
+  "cache": {
+    "enabled": true,
+    "cross_version_cache": true
   }
 }

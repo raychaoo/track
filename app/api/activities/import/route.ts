@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { guardAdmin } from "@/lib/auth/guard";
 import { ACTIVITIES_TAG } from "@/lib/db";
+import { purgeWorkerCache } from "@/lib/cache/purge";
 import { getD1 } from "@/lib/db/raw";
 import type { D1Database } from "@/lib/db/d1";
 import { SPLIT_STEPS, type EncodedSplits } from "@/lib/data/splits";
@@ -30,7 +31,12 @@ const MAX_POINTS_BYTES = 12 * 1024 * 1024;
 
 /** 写库成功后立刻让增量缓存失效，不用等 60s 兜底过期 */
 function done(response: Response): Response {
-  if (response.ok) revalidateTag(ACTIVITIES_TAG, "max");
+  if (response.ok) {
+    revalidateTag(ACTIVITIES_TAG, "max");
+    // 页面 HTML 由 Workers Caching 缓存在 Worker 前面，写入后要一起清掉，
+    // 否则访客最多 60s 看不到新导入的活动
+    void purgeWorkerCache();
+  }
   return response;
 }
 

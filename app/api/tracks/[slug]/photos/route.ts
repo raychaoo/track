@@ -2,6 +2,7 @@ import { revalidateTag } from "next/cache";
 import { guardAdmin } from "@/lib/auth/guard";
 import { ACTIVITIES_TAG } from "@/lib/db";
 import { getD1 } from "@/lib/db/raw";
+import { purgeWorkerCache } from "@/lib/cache/purge";
 import { isAllowedImage } from "@/lib/photos/allowed";
 import { saveActivityPhoto } from "@/lib/photos/store";
 
@@ -48,6 +49,7 @@ export async function POST(request: Request, { params }: { params: Params }) {
       return Response.json({ error: result.message ?? "图片保存失败" }, { status: 503 });
     }
     revalidateTag(ACTIVITIES_TAG, "max");
+    await purgeWorkerCache();
     return Response.json({ ok: true, photo: result.photo });
   }
   if (process.env.NODE_ENV === "production") {
@@ -61,5 +63,6 @@ export async function POST(request: Request, { params }: { params: Params }) {
     return Response.json({ error: result.message ?? "图片保存失败" }, { status: 400 });
   }
   revalidateTag(ACTIVITIES_TAG, "max");
+  await purgeWorkerCache();
   return Response.json({ ok: true });
 }

@@ -5,6 +5,7 @@ import {
   safeEqual,
   sessionCookie,
 } from "@/lib/auth/admin";
+import { purgeWorkerCache } from "@/lib/cache/purge";
 
 export async function POST(request: Request) {
   const expected = process.env.ADMIN_TOKEN;
@@ -32,6 +33,9 @@ export async function POST(request: Request) {
   }
 
   const session = await createSession(secret);
+  // 登录后清一次边缘缓存：否则主理人可能命中游客那份缓存页（Cache key 不含 Cookie），
+  // 看不到顶栏的主理人入口与页面上的编辑/导出按钮
+  await purgeWorkerCache();
   const res = NextResponse.json({ ok: true });
   res.headers.append("Set-Cookie", sessionCookie(session));
   return res;
