@@ -46,8 +46,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // 主理人身份同样在布局里判定一次（isAdmin 内部有 React cache，同请求只验一次）：
   // 顶栏口令入口与导航里的「导入」都跟着它走
   const [all, admin] = await Promise.all([listSummariesCached(), isAdmin()]);
-  const years = listYears(all);
-  const sports = sportsWithData(all);
+  // 顶栏筛选只展示公开轨迹：隐藏轨迹不应通过年份 / 运动类型筛选项露出痕迹
+  const visible = all.filter((activity) => activity.visible !== false);
+  const years = listYears(visible);
+  const sports = sportsWithData(visible);
   return (
     <html lang="zh-CN" data-theme="light" suppressHydrationWarning>
       <head>

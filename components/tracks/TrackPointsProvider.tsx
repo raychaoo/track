@@ -4,9 +4,11 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
+import { maskRouteForVisitor } from "@/lib/privacy";
 import type { TrackPoint } from "@/lib/types";
 
 /**
@@ -36,10 +38,15 @@ async function fetchPoints(slug: string): Promise<TrackPoint[] | null> {
 export function TrackPointsProvider({
   slug,
   ghostSlug,
+  hideStartM = 0,
+  hideEndM = 0,
   children,
 }: {
   slug: string;
   ghostSlug: string | null;
+  /** 访客视角隐私裁剪（米）；主理人传 0，看到完整轨迹 */
+  hideStartM?: number;
+  hideEndM?: number;
   children: ReactNode;
 }) {
   const [state, setState] = useState<PointsState>(IDLE);
@@ -70,7 +77,16 @@ export function TrackPointsProvider({
     };
   }, [slug, ghostSlug]);
 
-  return <PointsContext.Provider value={state}>{children}</PointsContext.Provider>;
+  // 访客视角：按站长配置裁掉起点 / 终点附近（主理人拿到的是 0，不裁剪）
+  const value = useMemo<PointsState>(() => {
+    if (!state.points || (!hideStartM && !hideEndM)) return state;
+    return {
+      ...state,
+      points: maskRouteForVisitor(state.points, { hideStartM, hideEndM }),
+    };
+  }, [state, hideStartM, hideEndM]);
+
+  return <PointsContext.Provider value={value}>{children}</PointsContext.Provider>;
 }
 
 export function useTrackPoints(): PointsState {

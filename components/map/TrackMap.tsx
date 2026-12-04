@@ -86,7 +86,11 @@ function LeafletTrackMap({
   // 详情页给的是真点集。解码结果缓存在 ref 里，地图初始化只读 ref，
   // 这样父组件重渲染（新数组）也不会重建整张地图。
   const decoded = useMemo<MapRouteWithPoints[]>(
-    () => routes.map((item) => ({ ...item, points: resolvePoints(item.points, item.outline) })),
+    () =>
+      routes.map((item) => ({
+        ...item,
+        points: resolvePoints(item.points, item.outline, item.hideStartM, item.hideEndM),
+      })),
     [routes]
   );
   const decodedRef = useRef(decoded);

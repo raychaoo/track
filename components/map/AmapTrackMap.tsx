@@ -97,7 +97,11 @@ export function AmapTrackMap({
   onPlaybackRef.current = onPlayback;
 
   const decoded = useMemo<MapRouteWithPoints[]>(
-    () => routes.map((item) => ({ ...item, points: resolvePoints(item.points, item.outline) })),
+    () =>
+      routes.map((item) => ({
+        ...item,
+        points: resolvePoints(item.points, item.outline, item.hideStartM, item.hideEndM),
+      })),
     [routes]
   );
   const decodedRef = useRef(decoded);

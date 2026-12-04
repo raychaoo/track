@@ -9,6 +9,9 @@ export interface MapRoute {
   points?: TrackPoint[];
   /** polyline 编码的地图轮廓，客户端解码（列表页为了省 CPU 走这条路） */
   outline?: string;
+  /** 访客视角隐私裁剪（米）：>0 时客户端按直线距离裁掉起点 / 终点 */
+  hideStartM?: number;
+  hideEndM?: number;
 }
 
 /** 需要真点集的场景（详情地图、回放、按数值着色）用它收敛类型 */

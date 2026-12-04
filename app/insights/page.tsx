@@ -26,7 +26,10 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function InsightsPage() {
-  const [list, cards] = await Promise.all([listSummariesCached(), listCardsCached()]);
+  const [listRaw, cardsRaw] = await Promise.all([listSummariesCached(), listCardsCached()]);
+  // 统计口径：站长隐藏的轨迹对任何人都不计数，保证分析页显示的是公开口径
+  const list = listRaw.filter((activity) => activity.visible !== false);
+  const cards = cardsRaw.filter((card) => card.visible !== false);
 
   const cycling = efSeries(list, "cycling");
   const hiking = efSeries(list, "hiking");

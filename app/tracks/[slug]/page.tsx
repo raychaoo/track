@@ -10,8 +10,10 @@ import { EditActivityButton } from "@/components/tracks/EditActivityButton";
 import { ExportDialog } from "@/components/tracks/ExportDialog";
 import { GhostCompare } from "@/components/tracks/GhostCompare";
 import { PosterDialog } from "@/components/tracks/PosterDialog";
+import { PrivacySettingsButton } from "@/components/tracks/PrivacySettingsButton";
 import { SplitsPanel } from "@/components/tracks/SplitsPanel";
 import { TrackPointsProvider } from "@/components/tracks/TrackPointsProvider";
+import { VisibilityToggle } from "@/components/tracks/VisibilityToggle";
 import { WeatherLine } from "@/components/tracks/WeatherLine";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +22,7 @@ import { getStore, listSummariesCached } from "@/lib/db";
 import { hrZonesFromSeconds } from "@/lib/data/insights";
 import type { SameRouteMatch } from "@/lib/data/sameRoute";
 import { formatSplitTime } from "@/lib/data/splits";
+import { maskedPreview } from "@/lib/map/outline";
 import { isPlaceholderLocation } from "@/lib/geo/regions";
 import {
   formatClock,
@@ -80,6 +83,8 @@ export default async function TrackPage({
     isAdmin(),
   ]);
   if (!activity) notFound();
+  // 主理人隐藏的轨迹对访客一律 404（列表里也不会出现）
+  if (activity.visible === false && !admin) notFound();
 
   // 旧数据 location 为空：用轨迹点离线反查省份 / 途经城市，详情页不再显示“未标注地点”
   const region = activity.region ?? null;
@@ -179,8 +184,21 @@ export default async function TrackPage({
     date: a.startedAt.slice(0, 10),
   }));
 
+  // 海报用同一套隐私口径：访客看到的是裁剪后的轮廓，主理人看到完整轨迹
+  const posterRoutePath =
+    !admin && (activity.hideStartM || activity.hideEndM)
+      ? maskedPreview(activity.route.outline ?? "", activity.hideStartM, activity.hideEndM) ||
+        activity.route.preview
+      : activity.route.preview;
+
   return (
-    <TrackPointsProvider slug={activity.slug} ghostSlug={ghost?.slug ?? null}>
+    <TrackPointsProvider
+      slug={activity.slug}
+      ghostSlug={ghost?.slug ?? null}
+      // 访客按站长配置裁掉首尾；主理人始终看完整轨迹
+      hideStartM={admin ? 0 : activity.hideStartM}
+      hideEndM={admin ? 0 : activity.hideEndM}
+    >
     <div className="pt-5 max-sm:pt-4">
       <Link
         href="/tracks"
@@ -229,6 +247,18 @@ export default async function TrackPage({
             />
           ) : null}
           {admin ? <ExportDialog slug={activity.slug} /> : null}
+          {admin ? (
+            <PrivacySettingsButton
+              slug={activity.slug}
+              hideStartM={activity.hideStartM}
+              hideEndM={activity.hideEndM}
+              sport={activity.sport}
+              title={activity.title}
+            />
+          ) : null}
+          {admin ? (
+            <VisibilityToggle slug={activity.slug} visible={activity.visible !== false} />
+          ) : null}
           <PosterDialog
             slug={activity.slug}
             input={{
@@ -240,7 +270,8 @@ export default async function TrackPage({
               durationLabel: formatDuration(activity.durationSec),
               elevationM: activity.elevationGainM ?? 0,
               avgSpeedKmh: activity.avgSpeedKmh ?? 0,
-              routePath: activity.route.preview,
+              // 海报也走同一套隐私口径：访客拿到的是裁剪后的轮廓
+              routePath: posterRoutePath,
             }}
           />
           {matches.length ? (

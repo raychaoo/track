@@ -42,10 +42,15 @@ Cloudflare Workers 上用 Next.js 渲染出「总览 / 全部轨迹 / 训练分�
 | 层 | 位置 | 生效范围 | 失效方式 |
 | --- | --- | --- | --- |
 | 静态资源 | Cloudflare 边缘 + 浏览器 | `_next/static/*`、`fonts/*` | 文件名带内容哈希，天然失效 |
+| **Workers Caching** | Cloudflare（Worker 之前） | 匿名整页 GET：`/`、`/tracks`、`/insights`、`/tracks/[slug]` | `max-age=60`；写入 / 登录后 `ctx.cache.purge()` |
 | 增量缓存 | R2 `track-opennext-cache` | `listSummaries`、`listHeads`（`unstable_cache`） | `revalidateTag("activities")`，兜底 1h |
 | tag 缓存 | D1 `revalidations` 表 | 记录各 tag 的失效时间 | 由 `revalidateTag` 写入 |
 | 客户端路由 | 浏览器内存 | `staleTimes.dynamic = 60` | 60s 后重新取，或硬刷新 |
 | 点集对象 | Cloudflare 边缘 + 浏览器 | `/api/tracks/[slug]/points` | `immutable` 一年（key 随 slug 固定） |
+
+> 注意：**Workers Caching 与 zone 级 Cache Rules 是两个缓存**。后者管的是 zone 的 CDN 缓存，
+> 对 Worker 响应无效；前者由 `wrangler.jsonc` 的 `cache.enabled` 打开，命中时 Worker 完全不执行。
+> 免费版 10ms CPU 下这是唯一能把并发拉起来的开关。
 
 `listCards`（列表投影）不包 `unstable_cache`：它的列全是编码字符串（outline / cells），
 读一次只有字符串拷贝 + base64 解码，缓存反而不划算。
@@ -253,7 +258,25 @@ node scripts/regroup-routes.mjs
 node node_modules/wrangler/bin/wrangler.js d1 execute track-db --remote --file data/regroup.sql
 ```
 
-## 11. 已知取舍 / 后续
+## 11. 隐私：隐藏轨迹与起终点裁剪
+
+| 列 | 语义 |
+| --- | --- |
+| `visible` | `1` 公开（默认）/ `0` 主理人隐藏：**不进任何统计**，访客在列表、地图、详情页都看不到 |
+| `hide_start_m` / `hide_end_m` | 访客视角下按**直线距离**裁掉起点 / 终点周围多少米（0 = 不裁剪，100m 步进，上限 20km） |
+
+实现要点：
+
+- **可见性**在服务端生效：`/`、`/insights` 先过滤再统计（公开口径，主理人看到的数字与访客一致）；
+  `/tracks` 主理人能看到隐藏项并管理，访客不行；隐藏活动的详情页与点集接口对访客 404。
+- **裁剪**是「访客视角」的渲染规则，原始点集不动（R2 里始终是完整轨迹）：
+  详情页由 `TrackPointsProvider` 在客户端裁剪后再交给地图 / 剖面 / 对比；
+  列表地图在地图组件解码 outline 之后裁剪；缩略图与海报在服务端按裁剪后的轮廓重画
+  （`maskedPreview()`，点少、开销可忽略）。
+- 探索网格（`cells`）仍是全量点算的，所以「新探索」统计不受裁剪影响——
+  即裁剪只改变**看得见的形状**，不改变累计统计口径。
+
+## 12. 已知取舍 / 后续
 
 - 详情页多了一次点集请求（R2，immutable 缓存）。首屏因此会先出指标、后出地图与剖面，
   用骨架屏衔接；点对象缺失时页面降级为「只有指标」，不报错。

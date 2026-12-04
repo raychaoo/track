@@ -1,5 +1,6 @@
 import cityGeo from "@/data/china-cities.json";
 import type { TrackPoint } from "@/lib/types";
+import { isPlaceholderLocation } from "@/lib/geo/place";
 import { wgs84ToGcj02 } from "@/lib/map/gcj02";
 
 interface CityPolygonData {
@@ -222,12 +223,7 @@ export function describeRoute(points: TrackPoint[]): RouteRegion | null {
 }
 
 /** 数据库里没写地点时，用轨迹推算；已有手写地点则优先保留 */
-const PLACEHOLDER_LOCATIONS = new Set(["StravaGPX导入轨迹"]);
-
-export function isPlaceholderLocation(value: string | null | undefined): boolean {
-  const trimmed = value?.trim();
-  return !trimmed || PLACEHOLDER_LOCATIONS.has(trimmed);
-}
+export { isPlaceholderLocation } from "@/lib/geo/place";
 
 export function resolveLocation(
   stored: string | null | undefined,

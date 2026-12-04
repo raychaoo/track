@@ -72,6 +72,9 @@ export interface ImportPayload {
   gpxCreator?: string | null;
   gpxName?: string | null;
   gpxType?: string | null;
+  /** 站长在导入页设置的起 / 终点隐私裁剪（米，100m 步进，0 = 不裁剪） */
+  hideStartM?: number;
+  hideEndM?: number;
 }
 
 export interface ImportPhotoResult {

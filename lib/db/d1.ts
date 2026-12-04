@@ -24,6 +24,7 @@ export interface D1Database {
 const SUMMARY_COLUMNS = `id, slug, title, sport, started_at, location, distance_km,
   duration_sec, elapsed_sec, elevation_gain_m, max_altitude_m, avg_speed_kmh,
   max_speed_kmh, avg_hr, max_hr, calories, source, notes, preview, region_json,
+  visible, hide_start_m, hide_end_m,
   (SELECT COUNT(*) FROM activity_photos p WHERE p.activity_id = activities.id) AS photo_count`;
 
 /**
@@ -35,8 +36,8 @@ const DETAIL_COLUMNS = `id, slug, title, sport, started_at, ended_at, location,
   max_altitude_m, min_altitude_m, avg_speed_kmh, max_speed_kmh, avg_hr, max_hr,
   avg_temp_c, min_temp_c, max_temp_c, avg_cadence, max_cadence, avg_power,
   max_power, gpx_creator, gpx_name, gpx_type, calories, source, notes,
-  bounds_json, preview, region_json, route_group, points_key,
-  splits_json, hr_zones_json`;
+  bounds_json, preview, outline, region_json, route_group, points_key,
+  splits_json, hr_zones_json, visible, hide_start_m, hide_end_m`;
 
 interface CardRow {
   slug: string;
@@ -50,6 +51,9 @@ interface CardRow {
   region_json: string | null;
   outline: string | null;
   cells: string | null;
+  visible: number | null;
+  hide_start_m: number | null;
+  hide_end_m: number | null;
 }
 
 interface HeadRow {
@@ -63,6 +67,9 @@ interface HeadRow {
   start_lat: number | null;
   start_lon: number | null;
   route_group: string | null;
+  visible: number | null;
+  hide_start_m: number | null;
+  hide_end_m: number | null;
 }
 
 export function createD1Store(db: D1Database): ActivityStore {
@@ -108,7 +115,8 @@ export function createD1Store(db: D1Database): ActivityStore {
       const { results } = await db
         .prepare(
           `SELECT slug, sport, title, started_at, distance_km, duration_sec,
-                  point_count, region_json, hr_zones_json, outline, cells
+                  point_count, region_json, hr_zones_json, outline, cells,
+                  visible, hide_start_m, hide_end_m
              FROM activities ORDER BY started_at DESC`
         )
         .all<CardRow>();
@@ -123,6 +131,9 @@ export function createD1Store(db: D1Database): ActivityStore {
         pointCount: r.point_count ?? 0,
         hrZoneSeconds: parseSeconds(r.hr_zones_json),
         region: parseRegion(r.region_json),
+        visible: r.visible !== 0,
+        hideStartM: r.hide_start_m ?? 0,
+        hideEndM: r.hide_end_m ?? 0,
         outline: r.outline ?? "",
         cells: r.cells ?? "",
       }));
@@ -132,7 +143,8 @@ export function createD1Store(db: D1Database): ActivityStore {
       const { results } = await db
         .prepare(
           `SELECT slug, sport, title, started_at, distance_km, duration_sec,
-                  avg_hr, start_lat, start_lon, route_group
+                  avg_hr, start_lat, start_lon, route_group,
+                  visible, hide_start_m, hide_end_m
              FROM activities ORDER BY started_at DESC`
         )
         .all<HeadRow>();
@@ -148,13 +160,17 @@ export function createD1Store(db: D1Database): ActivityStore {
         startLat: r.start_lat,
         startLon: r.start_lon,
         routeGroup: r.route_group ?? null,
+        visible: r.visible !== 0,
+        hideStartM: r.hide_start_m ?? 0,
+        hideEndM: r.hide_end_m ?? 0,
       }));
     },
     async listGroup(group: string): Promise<RouteHead[]> {
       const { results } = await db
         .prepare(
           `SELECT slug, sport, title, started_at, distance_km, duration_sec,
-                  avg_hr, start_lat, start_lon, route_group
+                  avg_hr, start_lat, start_lon, route_group,
+                  visible, hide_start_m, hide_end_m
              FROM activities WHERE route_group = ? ORDER BY started_at DESC`
         )
         .bind(group)
@@ -171,6 +187,9 @@ export function createD1Store(db: D1Database): ActivityStore {
         startLat: r.start_lat,
         startLon: r.start_lon,
         routeGroup: r.route_group ?? null,
+        visible: r.visible !== 0,
+        hideStartM: r.hide_start_m ?? 0,
+        hideEndM: r.hide_end_m ?? 0,
       }));
     },
   };

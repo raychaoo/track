@@ -5,6 +5,7 @@ import { purgeWorkerCache } from "@/lib/cache/purge";
 import { getD1 } from "@/lib/db/raw";
 import type { D1Database } from "@/lib/db/d1";
 import { SPLIT_STEPS, type EncodedSplits } from "@/lib/data/splits";
+import { normalizePrivacyMeters } from "@/lib/privacy";
 import type { RouteRegion } from "@/lib/geo/regions";
 import type { GpxStats } from "@/lib/gpx/parse";
 import { buildGpxPreview } from "@/lib/gpx/preview";
@@ -65,6 +66,9 @@ interface InsertInput {
   pointCount: number;
   bounds: RouteBounds | null;
   routeSig: [number, number][];
+  /** 站长在导入页设置的起 / 终点隐私裁剪（米） */
+  hideStartM: number;
+  hideEndM: number;
 }
 
 interface LegacyResult {
@@ -269,8 +273,8 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
         max_power, calories, source, notes, gpx_creator, gpx_name, gpx_type,
         bounds_json, preview, region_json, route_group,
         point_count, start_lat, start_lon, route_sig_json, hr_zones_json,
-        splits_json, outline, cells, points_key)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        splits_json, outline, cells, points_key, visible, hide_start_m, hide_end_m)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -317,7 +321,10 @@ async function insertActivity(db: D1Database, input: InsertInput): Promise<strin
       JSON.stringify(input.splits),
       input.outline,
       input.cells,
-      input.pointsKey
+      input.pointsKey,
+      1,
+      input.hideStartM,
+      input.hideEndM
     )
     .run();
 
@@ -441,6 +448,8 @@ async function confirmImport(
         pointCount,
         bounds,
         routeSig,
+        hideStartM: normalizePrivacyMeters(payload.hideStartM),
+        hideEndM: normalizePrivacyMeters(payload.hideEndM),
       });
 
       await db
@@ -475,6 +484,8 @@ async function confirmImport(
           gpxType,
           splits,
           hrZones,
+          hideStartM: normalizePrivacyMeters(payload.hideStartM),
+          hideEndM: normalizePrivacyMeters(payload.hideEndM),
         },
         photo,
         slug,
@@ -558,6 +569,8 @@ async function legacyBatch(db: D1Database | null, form: FormData): Promise<Respo
           pointCount: preview.pointCount,
           bounds: preview.bounds,
           routeSig: preview.routeSig,
+          hideStartM: 0,
+          hideEndM: 0,
         });
 
         await db

@@ -41,10 +41,17 @@ export interface ActivityRow {
   notes: string | null;
   bounds_json: string;
   preview: string;
+  /** 地图轮廓（polyline），海报在访客视角下要按隐私裁剪重画 */
+  outline?: string | null;
   region_json?: string | null;
   route_group?: string | null;
   /** 全量点在 R2 的 key；为空表示没留存（室内活动 / 老数据） */
   points_key?: string | null;
+  /** 0 = 站长已隐藏，不进入统计也不对访客展示 */
+  visible?: number | null;
+  /** 访客视角起 / 终点裁剪距离（米） */
+  hide_start_m?: number | null;
+  hide_end_m?: number | null;
   /** 导入时预计算的分段（紧凑数组）与心率区间秒数 */
   splits_json?: string | null;
   hr_zones_json?: string | null;
@@ -106,6 +113,9 @@ export function rowToSummary(row: ActivityRow): ActivitySummary {
     weather: null,
     region: parseRegion(row.region_json),
     routeGroup: row.route_group ?? null,
+    visible: row.visible !== 0,
+    hideStartM: row.hide_start_m ?? 0,
+    hideEndM: row.hide_end_m ?? 0,
     preview: row.preview,
     photoCount: row.photo_count ?? 0,
   };
@@ -123,7 +133,11 @@ export function rowToActivity(row: ActivityRow, photoRows: PhotoRow[] = []): Act
   return {
     ...rowToSummary(row),
     // 详情页不再携带点集：几何在浏览器里按 points_key 从 R2 取
-    route: { bounds: parseBounds(row.bounds_json), preview: row.preview },
+    route: {
+      bounds: parseBounds(row.bounds_json),
+      preview: row.preview,
+      outline: row.outline ?? "",
+    },
     hasPoints: Boolean(row.points_key),
     // 分段 / 区间都是导入时算好的，这里只解码，不再逐点遍历
     splits: decodeSplits(parseSplits(row.splits_json)),

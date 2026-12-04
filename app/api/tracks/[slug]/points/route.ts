@@ -1,3 +1,4 @@
+import { isAdmin } from "@/lib/auth/guard";
 import { getStore } from "@/lib/db";
 import { encodePoints, openPoints } from "@/lib/gpx/points";
 
@@ -20,6 +21,16 @@ export async function GET(
 ) {
   const { slug } = await params;
 
+  // 隐私：主理人隐藏的轨迹，访客连点集也拿不到（否则前端裁剪形同虚设）
+  const store = await getStore();
+  const activity = await store.getBySlug(slug);
+  if (!activity) {
+    return Response.json({ error: "轨迹点不存在" }, { status: 404 });
+  }
+  if (activity.visible === false && !(await isAdmin())) {
+    return Response.json({ error: "轨迹点不存在" }, { status: 404 });
+  }
+
   const stream = await openPoints(slug);
   if (stream) {
     return new Response(stream.pipeThrough(new DecompressionStream("gzip")), {
@@ -30,7 +41,6 @@ export async function GET(
     });
   }
 
-  const store = await getStore();
   const points = await store.getPoints(slug);
   if (!points?.length) {
     return Response.json({ error: "轨迹点不存在" }, { status: 404 });

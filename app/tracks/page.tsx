@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { TrackExplorer, type TrackListItem } from "@/components/tracks/TrackExplorer";
+import { isAdmin } from "@/lib/auth/guard";
 import { listCardsCached, listSummariesCached } from "@/lib/db";
 import { isPlaceholderLocation, type RouteRegion } from "@/lib/geo/regions";
+import { maskedPreview } from "@/lib/map/outline";
 import type { Sport } from "@/lib/types";
 
 export const metadata: Metadata = {
@@ -30,7 +32,14 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
       ? sportParam
       : "all";
 
-  const [all, cards] = await Promise.all([listSummariesCached(), listCardsCached()]);
+  const [allRaw, cardsRaw, admin] = await Promise.all([
+    listSummariesCached(),
+    listCardsCached(),
+    isAdmin(),
+  ]);
+  // 展示口径：访客看不到被隐藏的轨迹，主理人仍能看到并管理它们
+  const all = admin ? allRaw : allRaw.filter((activity) => activity.visible !== false);
+  const cards = admin ? cardsRaw : cardsRaw.filter((card) => card.visible !== false);
 
   // 旧数据没有地点字段：省份 / 城市在导入时就已经算好写进 region_json，
   // 这里只读一列，不再对每条轨迹在 369 个城市多边形里反查（那是 40–80ms CPU）。
@@ -71,27 +80,47 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
     );
 
   const slugs = new Set(list.map(({ activity }) => activity.slug));
+  const cardBySlugForMap = new Map(cards.map((card) => [card.slug, card]));
   // 和首页一样只送 polyline 轮廓，客户端解码；服务端零解析。
+  // 访客的 hide 值原样带下去，客户端解码后按直线距离裁掉首尾。
   const mapRoutes = cards
     .filter((card) => slugs.has(card.slug))
-    .map((card) => ({ slug: card.slug, sport: card.sport, outline: card.outline }));
+    .map((card) => ({
+      slug: card.slug,
+      sport: card.sport,
+      outline: card.outline,
+      hideStartM: admin ? 0 : card.hideStartM,
+      hideEndM: admin ? 0 : card.hideEndM,
+    }));
 
-  const items: TrackListItem[] = list.map(({ activity, region, location }) => ({
-    slug: activity.slug,
-    sport: activity.sport,
-    title: activity.title,
-    location,
-    region: region?.shortLabel ?? null,
-    startedAt: activity.startedAt,
-    distanceKm: activity.distanceKm,
-    elevationGainM: activity.elevationGainM,
-    maxAltitudeM: activity.maxAltitudeM,
-    maxSpeedKmh: activity.maxSpeedKmh,
-    avgHr: activity.avgHr,
-    maxHr: activity.maxHr,
-    // preview 列在导入时就已经压成紧凑路径，读取侧不再正则重排
-    preview: activity.preview,
-  }));
+  const items: TrackListItem[] = list.map(({ activity, region, location }) => {
+    const card = cardBySlugForMap.get(activity.slug);
+    const hideStartM = admin ? 0 : (card?.hideStartM ?? 0);
+    const hideEndM = admin ? 0 : (card?.hideEndM ?? 0);
+    // preview 列在导入时就已经压成紧凑路径；配了隐私裁剪的轨迹
+    // 需要在服务端按裁剪后的轮廓重画一次缩略图（点少，开销可忽略）
+    const preview =
+      hideStartM || hideEndM
+        ? (maskedPreview(card?.outline ?? "", hideStartM, hideEndM) || activity.preview)
+        : activity.preview;
+
+    return {
+      slug: activity.slug,
+      sport: activity.sport,
+      title: activity.title,
+      location,
+      region: region?.shortLabel ?? null,
+      startedAt: activity.startedAt,
+      distanceKm: activity.distanceKm,
+      elevationGainM: activity.elevationGainM,
+      maxAltitudeM: activity.maxAltitudeM,
+      maxSpeedKmh: activity.maxSpeedKmh,
+      avgHr: activity.avgHr,
+      maxHr: activity.maxHr,
+      visible: activity.visible !== false,
+      preview,
+    };
+  });
 
   const totalKm = list.reduce((s, row) => s + row.activity.distanceKm, 0);
   const totalElev = list.reduce((s, row) => s + (row.activity.elevationGainM ?? 0), 0);
@@ -103,6 +132,7 @@ export default async function TracksPage({ searchParams }: { searchParams: Searc
       key={[regionParam ?? "all", sport, query].join("|")}
       items={items}
       routes={mapRoutes}
+      admin={admin}
       query={query}
       region={regionParam ?? null}
       sport={sport}

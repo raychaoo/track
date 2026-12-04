@@ -1,5 +1,8 @@
 import type { TrackPoint } from "@/lib/types";
+import { compactPreview } from "./preview";
 import { decodePolyline } from "./polyline";
+import { routePreviewPath } from "./preview";
+import { maskRouteForVisitor } from "@/lib/privacy";
 
 /**
  * 地图组件的点集入口。
@@ -10,10 +13,37 @@ import { decodePolyline } from "./polyline";
  */
 export function resolvePoints(
   points: TrackPoint[] | undefined,
-  outline: string | undefined
+  outline: string | undefined,
+  hideStartM = 0,
+  hideEndM = 0
 ): TrackPoint[] {
-  if (points && points.length) return points;
-  if (!outline) return [];
-  // polyline 只承载经纬度，其余字段留空（轮廓不参与着色 / 回放）
-  return decodePolyline(outline) as unknown as TrackPoint[];
+  const list =
+    points && points.length
+      ? points
+      : outline
+        ? (decodePolyline(outline) as unknown as TrackPoint[])
+        : [];
+  if (!list.length) return list;
+  if (!hideStartM && !hideEndM) return list;
+  // 访客视角：裁掉起点 / 终点附近，服务端传下来的 hide 值已经按角色决定是否带上
+  return maskRouteForVisitor(list, { hideStartM, hideEndM });
+}
+
+/**
+ * 访客视角：把轮廓按隐私配置裁掉首尾，再重新生成缩略图路径。
+ * 服务端与客户端都能调用（都是纯函数），列表页缩略图用它在渲染时脱敏。
+ */
+export function maskedPreview(
+  outline: string,
+  hideStartM: number,
+  hideEndM: number,
+  maxPoints = 160
+): string {
+  if (!outline) return "";
+  if (!hideStartM && !hideEndM) return "";
+  const points = decodePolyline(outline) as unknown as TrackPoint[];
+  if (points.length < 2) return "";
+  const masked = maskRouteForVisitor(points, { hideStartM, hideEndM });
+  if (masked.length < 2) return "";
+  return compactPreview(routePreviewPath(masked), maxPoints);
 }

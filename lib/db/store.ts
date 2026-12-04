@@ -27,6 +27,11 @@ export interface RouteCard {
   /** 各心率区间的秒数（导入时算好） */
   hrZoneSeconds: number[];
   region: ActivitySummary["region"];
+  /** 站长是否公开这条轨迹；隐藏后不进统计、访客也看不到 */
+  visible: boolean;
+  /** 访客视角起 / 终点裁剪距离（米） */
+  hideStartM: number;
+  hideEndM: number;
   /** 地图轮廓，polyline 编码（客户端解码，服务端零解析） */
   outline: string;
   /** 100m 探索网格，base64(Int32 对) */
@@ -45,4 +50,7 @@ export interface RouteHead {
   startLat: number | null;
   startLon: number | null;
   routeGroup: string | null;
+  visible: boolean;
+  hideStartM: number;
+  hideEndM: number;
 }

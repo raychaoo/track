@@ -42,7 +42,10 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
   const yearParam = first(sp.year);
   const sportParam = first(sp.sport);
 
-  const [all, cards] = await Promise.all([listSummariesCached(), listCardsCached()]);
+  const [allRaw, cardsRaw] = await Promise.all([listSummariesCached(), listCardsCached()]);
+  // 统计口径：站长隐藏的轨迹对任何人都不计数（保证面板显示的是公开口径）
+  const all = allRaw.filter((activity) => activity.visible !== false);
+  const cards = cardsRaw.filter((card) => card.visible !== false);
   const years = listYears(all);
 
   const year = yearParam && years.includes(yearParam) ? yearParam : null;
@@ -69,6 +72,9 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
     slug: r.slug,
     sport: r.sport,
     outline: r.outline,
+    // 总览是公开口径：访客与主理人都按同一套隐私裁剪渲染
+    hideStartM: r.hideStartM,
+    hideEndM: r.hideEndM,
   }));
 
   const cycling = list.filter((a) => a.sport === "cycling");

@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { TrackMap } from "@/components/map/TrackMap";
+import { PrivacyFields, type PrivacyValues } from "@/components/privacy/PrivacyFields";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -139,6 +140,7 @@ export function ImportPanel() {
   const [note, setNote] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [photoDragging, setPhotoDragging] = useState(false);
+  const [privacy, setPrivacy] = useState<PrivacyValues>({ hideStartM: 0, hideEndM: 0 });
   const [done, setDone] = useState<DoneState | null>(null);
   /** 导入前检测到的同路线（相似度 ≥95%），是否并入由用户决定 */
   const [match, setMatch] = useState<{ group: string; count: number; similarity: number } | null>(
@@ -302,6 +304,9 @@ export function ImportPanel() {
       gpxCreator: preview.creator,
       gpxName: preview.title,
       gpxType: preview.gpxType,
+      // 导入时就可以设置访客视角的起 / 终点裁剪
+      hideStartM: privacy.hideStartM,
+      hideEndM: privacy.hideEndM,
     };
 
     const body = new FormData();
@@ -344,6 +349,7 @@ export function ImportPanel() {
     setDone(null);
     setError(null);
     setNote(null);
+    setPrivacy({ hideStartM: 0, hideEndM: 0 });
     if (fileInputRef.current) fileInputRef.current.value = "";
     if (photoInputRef.current) photoInputRef.current.value = "";
   }
@@ -728,6 +734,19 @@ export function ImportPanel() {
                     className={cn(INPUT, "h-auto min-h-[78px] resize-none py-2 leading-relaxed")}
                   />
                 </Field>
+
+                <div className="col-span-2">
+                  <div className="mb-1.5 flex items-center justify-between gap-3">
+                    <span className="text-[10px] font-medium text-muted-foreground">
+                      隐私裁剪 <span className="text-muted-foreground/70">· 访客视角</span>
+                    </span>
+                  </div>
+                  <PrivacyFields
+                    value={privacy}
+                    onChange={setPrivacy}
+                    disabled={!preview}
+                  />
+                </div>
 
                 <div className="col-span-2">
                   <div className="mb-1.5 flex items-center justify-between gap-3">
