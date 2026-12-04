@@ -91,7 +91,11 @@ export async function PATCH(
   // 标题 / 备注 / 地点 / 可见性 / 隐私裁剪都会影响页面，改完立刻让缓存失效。
   // 这里不用 "max"（stale-while-revalidate）：切换后下一次请求就应该看到新口径。
   revalidateTag(ACTIVITIES_TAG, { expire: 0 });
-  // Workers Caching 的页面缓存也在 Worker 前面，一并清掉
-  await purgeWorkerCache();
+  // Workers Caching 的页面缓存也在 Worker 前面：按 tag 清，只清受影响的页面，
+  // 不去动点集 / 照片这些 immutable 的响应。只改备注时连列表页都不用清。
+  const affectsLists = fields.some((field) => !field.startsWith("notes")) || hasPrivacy;
+  await purgeWorkerCache(
+    affectsLists ? { tags: [ACTIVITIES_TAG] } : { tags: [`track:${slug}`] }
+  );
   return Response.json({ ok: true });
 }

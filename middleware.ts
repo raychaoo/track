@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * 背景：本栈热态单请求 CPU 约 12–18ms，已经高于免费版 10ms 上限，并发一上来就会
  * 出现 503「Worker exceeded resource limits」。而页面本身只读、单人写、每分钟才
  * 可能变一次 —— 让匿名整页访问直接命中 Cloudflare 边缘缓存，**请求不进 Worker**，
- * CPU 记 0，也不占用每天 10 万次的请求额度。
+ * CPU 记 0。（注意：按 Workers Cache 文档，命中仍按标准请求计费，省的是 CPU 不是额度。）
  *
  * 判定规则（只有同时满足才给 public）：
  * 1. GET / HEAD；
@@ -17,10 +17,30 @@ import { NextResponse, type NextRequest } from "next/server";
  *
  * 其余情况一律 `private, no-store`。
  */
+
 const ADMIN_COOKIE = "track_admin";
+
+/**
+ * 边缘新鲜期。写入路径都会 purge（导入 / 编辑 / 登录），所以 TTL 只是 purge 失败时的兜底；
+ * 60s 会让每个 PoP 每分钟都白回源一次，命中率被压得很低，这里放宽到 5 分钟。
+ */
+const MAX_AGE_SECONDS = 300;
 
 /** 允许进边缘缓存的整页路径 */
 const CACHEABLE = [/^\/$/, /^\/tracks\/?$/, /^\/insights\/?$/, /^\/tracks\/[^/]+\/?$/];
+
+/** 整页缓存都跟着活动数据走，详情页再加一个单条 tag，便于只清一条 */
+const ACTIVITIES_CACHE_TAG = "activities";
+
+function cacheTagFor(pathname: string): string {
+  const match = /^\/tracks\/([^/]+)\/?$/.exec(pathname);
+  if (!match) return ACTIVITIES_CACHE_TAG;
+  try {
+    return `${ACTIVITIES_CACHE_TAG},track:${decodeURIComponent(match[1])}`;
+  } catch {
+    return ACTIVITIES_CACHE_TAG;
+  }
+}
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -46,8 +66,10 @@ export function middleware(request: NextRequest) {
     // Worker 偶发 1102 时继续吐旧页面，而不是给访客一个错误页。
     response.headers.set(
       "Cache-Control",
-      "public, max-age=60, stale-while-revalidate=600, stale-if-error=86400"
+      `public, max-age=${MAX_AGE_SECONDS}, stale-while-revalidate=600, stale-if-error=86400`
     );
+    // 写入时按 tag 清（见 lib/cache/purge.ts）：清页面不会顺带清掉点集 / 照片这些 immutable 响应
+    response.headers.set("Cache-Tag", cacheTagFor(pathname));
   } else {
     response.headers.set("Cache-Control", "private, no-store");
   }
