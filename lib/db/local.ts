@@ -41,14 +41,20 @@ interface LocalPrivacyEntry {
   visible?: boolean;
   hideStartM?: number;
   hideEndM?: number;
+  commentsEnabled?: boolean;
 }
 type LocalPrivacyMap = Record<string, boolean | LocalPrivacyEntry>;
 
-/** 兼容旧的布尔写法（只存可见性），并补齐裁剪字段 */
+/** 兼容旧的布尔写法（只存可见性），并补齐裁剪 / 评论开关字段 */
 function privacyOf(
   activity: LocalActivity,
   overrides: LocalPrivacyMap
-): { visible: boolean; hideStartM: number; hideEndM: number } {
+): {
+  visible: boolean;
+  hideStartM: number;
+  hideEndM: number;
+  commentsEnabled: boolean;
+} {
   const raw = overrides[activity.slug];
   const entry: LocalPrivacyEntry =
     typeof raw === "boolean" ? { visible: raw } : (raw ?? {});
@@ -56,6 +62,8 @@ function privacyOf(
     visible: entry.visible ?? activity.visible !== false,
     hideStartM: normalizePrivacyMeters(entry.hideStartM ?? activity.hideStartM ?? 0),
     hideEndM: normalizePrivacyMeters(entry.hideEndM ?? activity.hideEndM ?? 0),
+    // seed.json 里没有这一列：本地默认开启，线上读 D1 的 comments_enabled
+    commentsEnabled: entry.commentsEnabled ?? activity.commentsEnabled !== false,
   };
 }
 
@@ -192,10 +200,13 @@ export function createLocalStore(): ActivityStore {
     async listSummaries(): Promise<ActivitySummary[]> {
       return Promise.all(
         load().map(async (activity) => {
-          const { route, photos, splits, hrZoneSeconds, ...rest } = await withRegion(activity);
+          const { route, photos, splits, hrZoneSeconds, commentsEnabled, ...rest } =
+            await withRegion(activity);
           void route;
           void splits;
           void hrZoneSeconds;
+          // 评论开关只在详情页用，列表投影不带（避免每行多一个没用的布尔）
+          void commentsEnabled;
           return {
             ...rest,
             preview: geometryOf(activity).preview,

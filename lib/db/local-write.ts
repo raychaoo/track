@@ -167,6 +167,8 @@ export async function writeLocalImport(
     visible: true,
     hideStartM: input.hideStartM ?? 0,
     hideEndM: input.hideEndM ?? 0,
+    // 新导入的活动默认允许评论，与 D1 的 DEFAULT 1 保持一致
+    commentsEnabled: true,
     weather: null,
     photos,
   };
@@ -294,6 +296,7 @@ export interface LocalPrivacyPatch {
   visible?: boolean;
   hideStartM?: number;
   hideEndM?: number;
+  commentsEnabled?: boolean;
 }
 
 /** 本地开发时把站长的隐私设置写进 data/local-privacy.json（线上走 D1） */

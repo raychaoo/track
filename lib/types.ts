@@ -121,14 +121,16 @@ export interface Activity {
   hideStartM: number;
   /** 访客视角：终点周围按直线距离隐藏多少米（0 = 不隐藏，100m 步进） */
   hideEndM: number;
+  /** 这条活动是否允许评论；全站总开关关掉时一律不渲染（见 lib/comments/settings.ts） */
+  commentsEnabled: boolean;
   weather: WeatherDaily | null;
   photos: Photo[];
 }
 
-/** 列表页用的轻量投影：不带轨迹点。 */
+/** 列表页用的轻量投影：不带轨迹点，也不带详情页才需要的评论开关。 */
 export type ActivitySummary = Omit<
   Activity,
-  "route" | "photos" | "splits" | "hrZoneSeconds" | "hasPoints"
+  "route" | "photos" | "splits" | "hrZoneSeconds" | "hasPoints" | "commentsEnabled"
 > & {
   preview: string;
   photoCount: number;

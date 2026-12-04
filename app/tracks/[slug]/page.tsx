@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Comments } from "@/components/comments/Comments";
+import { CommentsPanel } from "@/components/comments/CommentsPanel";
 import { ActivityPhotos } from "@/components/tracks/ActivityPhotos";
 import { ActivitySwitcher } from "@/components/tracks/ActivitySwitcher";
 import { DetailMap } from "@/components/tracks/DetailMap";
@@ -19,6 +19,7 @@ import { WeatherLine } from "@/components/tracks/WeatherLine";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { isAdmin } from "@/lib/auth/guard";
+import { getCommentsEnabled } from "@/lib/comments/settings";
 import { getStore, listSummariesCached } from "@/lib/db";
 import { hrZonesFromSeconds } from "@/lib/data/insights";
 import type { SameRouteMatch } from "@/lib/data/sameRoute";
@@ -79,14 +80,18 @@ export default async function TrackPage({
   const ghostSlug = first(sp.ghost) ?? null;
 
   const store = await getStore();
-  const [activity, all, admin] = await Promise.all([
+  const [activity, all, admin, commentsEnabled] = await Promise.all([
     store.getBySlug(slug),
     listSummariesCached(),
     isAdmin(),
+    getCommentsEnabled(),
   ]);
   if (!activity) notFound();
   // 主理人隐藏的轨迹对访客一律 404（列表里也不会出现）
   if (activity.visible === false && !admin) notFound();
+
+  // 评论：全站总开关 && 单条开关；主理人始终保留这一块（否则关掉后没入口点回来）
+  const showComments = admin || (commentsEnabled && activity.commentsEnabled);
 
   // 旧数据 location 为空：用轨迹点离线反查省份 / 途经城市，详情页不再显示“未标注地点”
   const region = activity.region ?? null;
@@ -488,7 +493,14 @@ export default async function TrackPage({
         </div>
       ) : null}
 
-      <Comments term={activity.slug} />
+      {showComments ? (
+        <CommentsPanel
+          term={activity.slug}
+          enabled={activity.commentsEnabled}
+          globalEnabled={commentsEnabled}
+          admin={admin}
+        />
+      ) : null}
       </MotionScope>
     </div>
     </TrackPointsProvider>

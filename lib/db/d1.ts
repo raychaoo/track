@@ -37,7 +37,7 @@ const DETAIL_COLUMNS = `id, slug, title, sport, started_at, ended_at, location,
   avg_temp_c, min_temp_c, max_temp_c, avg_cadence, max_cadence, avg_power,
   max_power, gpx_creator, gpx_name, gpx_type, calories, source, notes,
   bounds_json, preview, outline, region_json, route_group, points_key,
-  splits_json, hr_zones_json, visible, hide_start_m, hide_end_m`;
+  splits_json, hr_zones_json, visible, hide_start_m, hide_end_m, comments_enabled`;
 
 interface CardRow {
   slug: string;

@@ -61,6 +61,8 @@ Workers Caching 在边缘兜；单人写、只读为主。
   `splits_json` · `hr_zones_json` · `route_sig_json` · `point_count` · `start_lat/lon` ·
   `points_key` · `region_json` · `route_group`
 - 隐私：`visible`（0/1）· `hide_start_m` / `hide_end_m`（访客视角起终点裁剪，米）
+- 评论：`comments_enabled`（0/1，单条开关）；全站总开关在 `settings` 表（键值对），
+  详情页每次读一次主键查询。任一层关闭，访客页面里就没有 giscus（`migrations/0011`）
 - 已删除：`route_json` / `overview_json`（迁移 `0010_drop_legacy_geometry.sql`）
 
 ### R2 对象（桶 `track-photos`）

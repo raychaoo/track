@@ -9,7 +9,7 @@
  *
  * 注意：这里写的是「0010 之后」的表结构 —— 大字段 route_json / overview_json
  * 已经删掉，几何改成 outline / cells / splits 这些预计算列，全量点在 R2
- * （points_key）。所以执行顺序是：迁移 0009 → 0010 → 本脚本。
+ * （points_key）。所以执行顺序是：迁移 0009 → 0010 → 0011 → 本脚本。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -58,6 +58,9 @@ const columns = [
   "calories",
   "source",
   "notes",
+  // 0011 新增：单条活动的评论开关。seed.json 里没有这一列时按默认 1（开启）写，
+  // 显式带上它，重放 seed 后不必依赖 ALTER TABLE 的 DEFAULT 是否还在。
+  "comments_enabled",
   "bounds_json",
   "preview",
   "region_json",
@@ -109,6 +112,7 @@ function valuesOf(a) {
     num(a.calories),
     str(a.source),
     str(a.notes),
+    num(a.commentsEnabled === false ? 0 : 1),
     str(JSON.stringify(bounds)),
     strRaw(a.route?.preview ?? ""),
     str(JSON.stringify(a.region ?? null)),

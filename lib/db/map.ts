@@ -52,6 +52,8 @@ export interface ActivityRow {
   /** 访客视角起 / 终点裁剪距离（米） */
   hide_start_m?: number | null;
   hide_end_m?: number | null;
+  /** 0 = 这条活动关闭评论（全站总开关在 settings 表里） */
+  comments_enabled?: number | null;
   /** 导入时预计算的分段（紧凑数组）与心率区间秒数 */
   splits_json?: string | null;
   hr_zones_json?: string | null;
@@ -139,6 +141,8 @@ export function rowToActivity(row: ActivityRow, photoRows: PhotoRow[] = []): Act
       outline: row.outline ?? "",
     },
     hasPoints: Boolean(row.points_key),
+    // 评论开关只在详情页用，列表投影里不带
+    commentsEnabled: row.comments_enabled !== 0,
     // 分段 / 区间都是导入时算好的，这里只解码，不再逐点遍历
     splits: decodeSplits(parseSplits(row.splits_json)),
     hrZoneSeconds: parseSeconds(row.hr_zones_json),

@@ -2,8 +2,10 @@
 import Link from "next/link";
 import { ArrowLeft, FolderDown, Lock, ShieldAlert } from "lucide-react";
 import { AdminImportSection } from "@/components/import/AdminImportSection";
+import { CommentsGlobalToggle } from "@/components/comments/CommentsGlobalToggle";
 import { LoginForm } from "@/components/import/LoginForm";
 import { isAdmin } from "@/lib/auth/guard";
+import { getCommentsEnabled } from "@/lib/comments/settings";
 import { listSummariesCached } from "@/lib/db";
 import { OWNER_LABEL } from "@/lib/identity";
 
@@ -62,7 +64,10 @@ export default async function ImportPage() {
     );
   }
 
-  const all = await listSummariesCached();
+  const [all, commentsEnabled] = await Promise.all([
+    listSummariesCached(),
+    getCommentsEnabled(),
+  ]);
   const exportItems = all.map((activity) => ({
     slug: activity.slug,
     title: activity.title,
@@ -98,6 +103,7 @@ export default async function ImportPage() {
       </header>
 
       <AdminImportSection exportItems={exportItems} />
+      <CommentsGlobalToggle enabled={commentsEnabled} />
     </div>
   );
 }

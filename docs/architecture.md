@@ -1,6 +1,8 @@
 # 架构与数据模型
 
-> 最近更新：2026-12-03。数据层重构完成（`migrations/0009`~`0010`）：几何全部改成
+> 最近更新：2026-12-04。新增评论两级开关（`migrations/0011`）：`activities.comments_enabled`
+> 与 `settings` 表的 `comments_enabled`，任一层关闭详情页就不挂 giscus。
+> 2026-12-03：数据层重构完成（`migrations/0009`~`0010`）：几何全部改成
 > 预计算编码字符串，全量点搬进 R2，`route_json` / `overview_json` 已删除。
 
 ## 1. 一句话
@@ -19,7 +21,7 @@ Cloudflare Workers 上用 Next.js 渲染出「总览 / 全部轨迹 / 训练分�
 | 静态资源 | Workers Static Assets | `public/_headers` 给带哈希的资源加一年 immutable |
 | 数据库 | Cloudflare D1 | `track-db`：活动、派生数据、照片索引、天气 |
 | 对象存储 | Cloudflare R2 | `track-photos`：活动图片、原始 GPX、全量轨迹点、城市边界（`geo/china-cities.json.gz`）；`track-opennext-cache`：增量缓存 |
-| 评论 | giscus（GitHub Discussions） | 只有详情页挂载 |
+| 评论 | giscus（GitHub Discussions） | 只有详情页挂载；全局 + 单条两级开关（见 §7.6） |
 
 ## 3. 请求链路
 
@@ -162,6 +164,7 @@ Worker 不解析、不复制，CPU 几乎为零。
 | `calories` | INTEGER | 热量 |
 | `source` | TEXT | 来源（如「GPX 导入」） |
 | `notes` | TEXT | 活动描述 |
+| `comments_enabled` | INTEGER | `1` 允许评论（默认）/ `0` 关闭；与全局开关取「与」 |
 | `gpx_creator` / `gpx_name` / `gpx_type` | TEXT | GPX 原始元数据 |
 | `created_at` / `updated_at` | TEXT | 时间戳 |
 
@@ -210,6 +213,18 @@ OpenNext 的 tag 缓存落库表：`tag`（主键）/ `revalidatedAt` / `stale` 
 | `points/<slug>/points.json.gz` | `{ v:1, n, points:[[lat,lon,ele,hr,km,sec,power?,cadence?,temp?]] }`（gzip） | 详情页取数、GPX 重建；读侧用 `DecompressionStream` 流式解开 |
 | `gpx/<slug>/original.gpx` | 导入时的原始文件（逐字节） | 导出优先返回它，`X-Gpx-Source: original` |
 | `activities/<slug>/<uuid>.<ext>` | 活动照片 | 走 `/api/photos/[id]` 代理 |
+
+### 7.6 `settings`
+
+站点级键值表：`key`（主键）/ `value`（TEXT）/ `updated_at`。目前只有 `comments_enabled`
+（`'1'` / `'0'`），由 `/import` 底部的「站点设置」维护（`PATCH /api/admin/comments`）。
+
+- 读：详情页每次渲染一次主键单行查询（`lib/comments/settings.ts`，React `cache` 让同一请求只查一次）。
+  不进 `unstable_cache`：一行查询比多维护一个缓存 tag 便宜，页面 HTML 本来就有 Workers Caching 兜。
+- 写：D1 upsert + `purgeWorkerCache({ tags: ["activities"] })`，一次清掉全部详情页的 HTML
+  （该 tag 打在四个页面响应上，点集 / 照片这类 immutable 响应没有它，不会被误清）。
+- 与单条 `activities.comments_enabled` 是**与**的关系：任一层关闭，访客拿到的页面里直接没有评论区
+  （不留空卡片）；主理人始终保留评论区与开关，否则关掉之后就没地方点回来了。
 
 ## 8. 同路线归组规则
 
