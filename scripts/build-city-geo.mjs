@@ -202,3 +202,5 @@ const stat = await fs.stat(OUT);
 console.log(
   `wrote ${path.relative(ROOT, OUT)} · ${cities.length} cities · ${(stat.size / 1024).toFixed(1)} KB`
 );
+// 线上读的是 R2 里那份（geo/china-cities.json.gz），改完记得重新上传
+console.log("下一步：npm run geo:remote（R2 里的那份不会自动更新）");

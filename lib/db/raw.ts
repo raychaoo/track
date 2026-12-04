@@ -13,7 +13,9 @@ export interface R2Bucket {
 
 export interface R2Object {
   body: ReadableStream;
-  httpMetadata?: { contentType?: string };
+  httpMetadata?: { contentType?: string; contentEncoding?: string };
+  /** 对象内容的 ETag（带引号，可直接当 HTTP ETag 用） */
+  httpEtag?: string;
 }
 
 interface CloudflareEnv {

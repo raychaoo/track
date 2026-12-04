@@ -23,7 +23,8 @@ import { hrZonesFromSeconds } from "@/lib/data/insights";
 import type { SameRouteMatch } from "@/lib/data/sameRoute";
 import { formatSplitTime } from "@/lib/data/splits";
 import { maskedPreview } from "@/lib/map/outline";
-import { isPlaceholderLocation } from "@/lib/geo/regions";
+// 只引轻量判断：regions.ts 会连带加载 868KB 城市边界数据，页面渲染路径不需要
+import { isPlaceholderLocation } from "@/lib/geo/place";
 import {
   formatClock,
   formatDate,

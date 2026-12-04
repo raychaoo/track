@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "只接受 .gpx 文件" }, { status: 415 });
   }
 
-  const result = buildGpxPreview(await file.text(), file.name);
+  const result = await buildGpxPreview(await file.text(), file.name);
   if (!result.ok) {
     return Response.json({ error: result.error }, { status: 422 });
   }

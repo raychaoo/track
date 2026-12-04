@@ -183,7 +183,7 @@ export function ImportPanel() {
       if (ticket !== requestRef.current) return;
 
       // 解析在浏览器里完成：Worker 不再为一次导入跑 XML 解析（免费套餐 10ms CPU）
-      const result = buildGpxPreview(xml, nextFile.name);
+      const result = await buildGpxPreview(xml, nextFile.name);
       if (!result.ok) {
         setError(result.error);
         setPhase(preview ? "ready" : "idle");
@@ -277,6 +277,8 @@ export function ImportPanel() {
 
     const startedAt = withDate(preview.startedAt, form.date);
     const previewStats = preview.stats;
+    // 城市边界数据按需加载：只有真的要落库时才反查一次
+    const region = await describeRoute(preview.points);
     const payload = {
       title: form.title.trim(),
       sport: form.sport,
@@ -293,8 +295,8 @@ export function ImportPanel() {
       routeSig: preview.routeSig,
       splits: preview.splits,
       hrZones: preview.hrZones,
-      // 在浏览器里算：城市边界数据随导入页一起加载，服务端零开销
-      region: describeRoute(preview.points),
+      // 在浏览器里算：城市边界数据按需加载，服务端零开销
+      region,
       // 列表页的三份紧凑几何，也在浏览器里算好（服务端零解析）
       preview: preview.preview,
       outline: preview.outline,

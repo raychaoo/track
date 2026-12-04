@@ -45,7 +45,7 @@ function capPoints(points: TrackPoint[]): TrackPoint[] {
   return out;
 }
 
-export function buildGpxPreview(xml: string, fileName: string): GpxPreviewResult {
+export async function buildGpxPreview(xml: string, fileName: string): Promise<GpxPreviewResult> {
   const parsed = parseGpx(xml, fileName);
   if (parsed.points.length < 2) {
     return { ok: false, error: "解析不到轨迹点，确认导出的是 GPX 1.1 文件" };
@@ -75,7 +75,7 @@ export function buildGpxPreview(xml: string, fileName: string): GpxPreviewResult
       creator: parsed.creator,
       gpxType: parsed.gpxType,
       metadataTime: parsed.metadataTime,
-      location: describeRoute(points)?.label ?? null,
+      location: (await describeRoute(points))?.label ?? null,
       points,
       ...geometry,
       // 预览一定有 ≥2 个点，这里只是把 deriveGeometry 的可空类型收窄

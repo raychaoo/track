@@ -533,7 +533,7 @@ async function legacyBatch(db: D1Database | null, form: FormData): Promise<Respo
         continue;
       }
       // 复用浏览器那套纯函数：一次算完统计 / 分段 / 区间 / 轮廓 / 网格
-      const parsed = buildGpxPreview(await file.text(), file.name);
+      const parsed = await buildGpxPreview(await file.text(), file.name);
       if (!parsed.ok) {
         results.push({ fileName: file.name, status: "error", message: parsed.error });
         continue;

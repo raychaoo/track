@@ -1,22 +1,7 @@
-import cityGeo from "@/data/china-cities.json";
 import type { TrackPoint } from "@/lib/types";
 import { isPlaceholderLocation } from "@/lib/geo/place";
+import { loadCities, type CityPolygonData } from "@/lib/geo/cities";
 import { wgs84ToGcj02 } from "@/lib/map/gcj02";
-
-interface CityPolygonData {
-  code: string;
-  province: string;
-  name: string;
-  center: [number, number];
-  bbox: [number, number, number, number];
-  polygons: [number, number][][];
-}
-
-interface CityGeoFile {
-  source: string;
-  generatedAt: string;
-  cities: CityPolygonData[];
-}
 
 export interface RouteRegion {
   /** 里程占比最高的省份全称，例如「广东省」 */
@@ -33,8 +18,6 @@ export interface RouteRegion {
   shortLabel: string;
 }
 
-const DATA = cityGeo as CityGeoFile;
-const CITIES = DATA.cities;
 /** 同一片区域会被多条轨迹反复查询，按 ~100m 网格缓存反查结果 */
 const lookupCache = new Map<string, CityPolygonData | null>();
 const LOOKUP_CACHE_LIMIT = 30_000;
@@ -73,13 +56,13 @@ function pointInRing(lng: number, lat: number, ring: [number, number][]): boolea
   return inside;
 }
 
-function cityAt(lat: number, lng: number): CityPolygonData | null {
+function cityAt(cities: CityPolygonData[], lat: number, lng: number): CityPolygonData | null {
   // 边界数据是 GCJ-02，GPX 是 WGS-84；先纠偏再判断，误差才会小于 1km
   const [gLat, gLng] = wgs84ToGcj02(lat, lng);
   let nearest: CityPolygonData | null = null;
   let nearestKm = Infinity;
 
-  for (const city of CITIES) {
+  for (const city of cities) {
     const [minLng, minLat, maxLng, maxLat] = city.bbox;
     if (gLng >= minLng && gLng <= maxLng && gLat >= minLat && gLat <= maxLat) {
       for (const ring of city.polygons) {
@@ -101,11 +84,15 @@ function cityAt(lat: number, lng: number): CityPolygonData | null {
   return nearestKm <= 15 ? nearest : null;
 }
 
-function cityAtCached(lat: number, lng: number): CityPolygonData | null {
+function cityAtCached(
+  cities: CityPolygonData[],
+  lat: number,
+  lng: number
+): CityPolygonData | null {
   const key = `${Math.round(lat * 1000)}:${Math.round(lng * 1000)}`;
   if (lookupCache.has(key)) return lookupCache.get(key) ?? null;
 
-  const city = cityAt(lat, lng);
+  const city = cityAt(cities, lat, lng);
   if (lookupCache.size > LOOKUP_CACHE_LIMIT) lookupCache.clear();
   lookupCache.set(key, city);
   return city;
@@ -134,12 +121,16 @@ interface Hit {
 /**
  * 把一条轨迹归类到「省份 + 途经城市」。
  * 按轨迹点采样，累计每个城市内的里程；能识别一条轨迹跨多个城市 / 省份的情况。
+ *
+ * 异步是因为要按需拉取城市边界数据（见 `lib/geo/cities.ts`），首次调用之后走缓存。
  */
-export function describeRoute(points: TrackPoint[]): RouteRegion | null {
+export async function describeRoute(points: TrackPoint[]): Promise<RouteRegion | null> {
   const valid = points.filter(
     (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])
   );
   if (!valid.length) return null;
+
+  const cityIndex = await loadCities();
 
   // 最多采样 120 个点。这个数是 CPU 与精度的折中：免费版 Workers 单请求只有 10ms CPU，
   // 82 条轨迹 × 320 个采样点会顶到上限（Error 1102）；按里程加权判定省份时 120 个点足够，
@@ -155,7 +146,7 @@ export function describeRoute(points: TrackPoint[]): RouteRegion | null {
     totalKm += delta;
     previous = point;
 
-    const city = cityAtCached(point[0], point[1]);
+    const city = cityAtCached(cityIndex, point[0], point[1]);
     if (!city) continue;
     const hit = hits.get(city.code);
     if (hit) {
@@ -225,10 +216,10 @@ export function describeRoute(points: TrackPoint[]): RouteRegion | null {
 /** 数据库里没写地点时，用轨迹推算；已有手写地点则优先保留 */
 export { isPlaceholderLocation } from "@/lib/geo/place";
 
-export function resolveLocation(
+export async function resolveLocation(
   stored: string | null | undefined,
   points: TrackPoint[]
-): string | null {
+): Promise<string | null> {
   if (!isPlaceholderLocation(stored)) return stored!.trim();
-  return describeRoute(points)?.label ?? null;
+  return (await describeRoute(points))?.label ?? null;
 }

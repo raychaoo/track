@@ -13,6 +13,8 @@
     "shadcn:add": "node scripts/sync-shadcn.mjs",
     "points:local": "node scripts/upload-points.mjs --local",
     "points:remote": "node scripts/upload-points.mjs --remote",
+    "geo:local": "node scripts/upload-geo.mjs --local",
+    "geo:remote": "node scripts/upload-geo.mjs --remote",
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",

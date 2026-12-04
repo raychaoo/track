@@ -181,30 +181,33 @@ function firstPoint(activity: LocalActivity): TrackPoint | undefined {
 }
 
 export function createLocalStore(): ActivityStore {
-  // 生产环境读 D1 里导入时算好的列；只有本地开发会走这里，实时算一次无妨
-  const withRegion = (activity: LocalActivity): LocalActivity =>
+  // 生产环境读 D1 里导入时算好的列；只有本地开发会走这里，实时算一次无妨。
+  // describeRoute 是异步的（城市边界数据按需加载），所以这里也跟着 await。
+  const withRegion = async (activity: LocalActivity): Promise<LocalActivity> =>
     activity.region !== undefined
       ? activity
-      : { ...activity, region: describeRoute(activity.route.points ?? []) };
+      : { ...activity, region: await describeRoute(activity.route.points ?? []) };
 
   return {
     async listSummaries(): Promise<ActivitySummary[]> {
-      return load().map((activity) => {
-        const { route, photos, splits, hrZoneSeconds, ...rest } = withRegion(activity);
-        void route;
-        void splits;
-        void hrZoneSeconds;
-        return {
-          ...rest,
-          preview: geometryOf(activity).preview,
-          photoCount: photos.length,
-        };
-      });
+      return Promise.all(
+        load().map(async (activity) => {
+          const { route, photos, splits, hrZoneSeconds, ...rest } = await withRegion(activity);
+          void route;
+          void splits;
+          void hrZoneSeconds;
+          return {
+            ...rest,
+            preview: geometryOf(activity).preview,
+            photoCount: photos.length,
+          };
+        })
+      );
     },
 
     async getBySlug(slug: string): Promise<Activity | null> {
       const found = load().find((a) => a.slug === slug);
-      return found ? toActivity(withRegion(found)) : null;
+      return found ? toActivity(await withRegion(found)) : null;
     },
 
     async getPoints(slug: string): Promise<TrackPoint[] | null> {
@@ -214,25 +217,27 @@ export function createLocalStore(): ActivityStore {
     },
 
     async listCards(): Promise<RouteCard[]> {
-      return load().map((a) => {
-        const geo = geometryOf(a);
-        return {
-          slug: a.slug,
-          sport: a.sport,
-          title: a.title,
-          startedAt: a.startedAt,
-          distanceKm: a.distanceKm,
-          durationSec: a.durationSec,
-          pointCount: a.route.points?.length ?? 0,
-          hrZoneSeconds: a.hrZoneSeconds ?? [],
-          region: withRegion(a).region ?? null,
-          visible: a.visible !== false,
-          hideStartM: a.hideStartM ?? 0,
-          hideEndM: a.hideEndM ?? 0,
-          outline: geo.outline,
-          cells: geo.cells,
-        };
-      });
+      return Promise.all(
+        load().map(async (a) => {
+          const geo = geometryOf(a);
+          return {
+            slug: a.slug,
+            sport: a.sport,
+            title: a.title,
+            startedAt: a.startedAt,
+            distanceKm: a.distanceKm,
+            durationSec: a.durationSec,
+            pointCount: a.route.points?.length ?? 0,
+            hrZoneSeconds: a.hrZoneSeconds ?? [],
+            region: (await withRegion(a)).region ?? null,
+            visible: a.visible !== false,
+            hideStartM: a.hideStartM ?? 0,
+            hideEndM: a.hideEndM ?? 0,
+            outline: geo.outline,
+            cells: geo.cells,
+          };
+        })
+      );
     },
 
     async listHeads(): Promise<RouteHead[]> {

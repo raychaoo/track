@@ -138,7 +138,9 @@ for (const activity of seed.activities) {
   report.seedPoints += seedPoints.length;
 
   const meta = metaById.get(String(activity.id));
-  const region = meta?.region_json ? JSON.parse(meta.region_json) : (regions.describeRoute(full) ?? null);
+  const region = meta?.region_json
+    ? JSON.parse(meta.region_json)
+    : ((await regions.describeRoute(full)) ?? null);
 
   rebuilt.push({
     ...activity,
