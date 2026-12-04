@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 const SPORTS: { value: Sport; label: string }[] = [
   { value: "cycling", label: "骑行 · Cycling" },
   { value: "hiking", label: "徒步 · Hiking" },
-  { value: "other", label: "越野 · Trail" },
+  { value: "other", label: "其它 · Trail" },
 ];
 
 const STEPS = [

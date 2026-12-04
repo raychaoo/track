@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import type { Sport } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { GlobalFilters } from "./GlobalFilters";
 import { NavTabs } from "./NavTabs";
 import { ThemeToggle } from "./ThemeToggle";
 
-export function TopBar({ years }: { years: string[] }) {
+export function TopBar({ years, sports }: { years: string[]; sports: Sport[] }) {
   return (
     <header
       className={cn(
@@ -35,7 +36,7 @@ export function TopBar({ years }: { years: string[] }) {
 
       <div className="ml-auto flex flex-none items-center gap-2">
         <Suspense fallback={null}>
-          <GlobalFilters years={years} />
+          <GlobalFilters years={years} sports={sports} />
         </Suspense>
         <ThemeToggle />
       </div>

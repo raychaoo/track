@@ -111,6 +111,15 @@ export function buildMonthSeries(
   };
 }
 
+/** 分类展示顺序：骑行 → 徒步 → 其它 */
+const SPORT_ORDER: Sport[] = ["cycling", "hiking", "other"];
+
+/** 只保留真正有数据的运动类型，顺序固定；筛选与图例据此隐藏空分类 */
+export function sportsWithData(list: { sport: string }[]): Sport[] {
+  const present = new Set(list.map((a) => a.sport));
+  return SPORT_ORDER.filter((sport) => present.has(sport));
+}
+
 export interface SportShare {
   sport: Sport;
   count: number;

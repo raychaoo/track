@@ -3,7 +3,7 @@ import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { TopBar } from "@/components/layout/TopBar";
 import { listSummariesCached } from "@/lib/db";
-import { listYears } from "@/lib/data/stats";
+import { listYears, sportsWithData } from "@/lib/data/stats";
 
 export const metadata: Metadata = {
   title: {
@@ -41,9 +41,11 @@ const themeScript = `
 `;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // 顶栏的年份筛选只展示公开轨迹的年份（隐藏轨迹不应通过年份筛选露出痕迹）
+  // 顶栏的年份 / 运动类型筛选只展示公开轨迹（隐藏轨迹不应通过筛选露出痕迹），空分类不出现
   const all = await listSummariesCached();
-  const years = listYears(all.filter((activity) => activity.visible));
+  const visible = all.filter((activity) => activity.visible);
+  const years = listYears(visible);
+  const sports = sportsWithData(visible);
   return (
     <html lang="zh-CN" data-theme="light" suppressHydrationWarning>
       <head>
@@ -63,7 +65,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
-        <TopBar years={years} />
+        <TopBar years={years} sports={sports} />
         <main className="mx-auto w-[min(calc(100%-40px),1440px)] pb-24 max-sm:w-[calc(100%-24px)] max-sm:pb-14">
           {children}
         </main>
