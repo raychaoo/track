@@ -1,0 +1,3 @@
+# 提交前对暂存文件做格式化（Biome）+ import 排序，改完的文件由 lint-staged 自动重新 add。
+# 只格式化不跑 lint：存量 lint 诊断见 lint-staged.config.mjs 的说明。
+npx lint-staged

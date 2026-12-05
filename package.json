@@ -8,6 +8,13 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "prepare": "husky",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "lint": "biome lint .",
+    "lint:fix": "biome lint --write .",
+    "check": "biome check .",
+    "check:fix": "biome check --write .",
     "seed": "node scripts/rebuild-dataset.mjs",
     "sample": "node scripts/build-sample-gpx.mjs",
     "shadcn:add": "node scripts/sync-shadcn.mjs",
@@ -45,11 +52,14 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.10",
     "@opennextjs/cloudflare": "1.20.19",
     "@types/leaflet": "1.9.20",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "husky": "9.1.7",
+    "lint-staged": "17.6.3",
     "typescript": "5.9.3",
     "wrangler": "4.170.0"
   }

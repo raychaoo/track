@@ -11,11 +11,17 @@
 npm install
 npm run dev          # http://localhost:3100
 npm run typecheck
+npm run lint         # Biome lint
+npm run format       # Biome 全量格式化
 npm run build
 ```
 
 本地默认读 `data/seed.json`，不需要 D1 也能跑。
 让应用走 D1：`TRACK_DB=d1 npm run dev`（先 `wrangler d1 migrations apply track-db --local`）。
+
+代码风格由 Biome 管（`biome.jsonc`）：缩进 2 空格、双引号、分号、行宽 100。`npm install` 会通过
+husky 装上 `.husky/pre-commit`，提交时 lint-staged 自动格式化**暂存文件**；不想被钩子改就先
+`npm run format` 再提交。钩子只格式化不 lint，全量 lint 用 `npm run lint`（存量诊断未清零）。
 
 主理人登录（导入 GPX 用）：
 

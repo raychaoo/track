@@ -1,0 +1,4 @@
+# Windows 上 core.autocrlf=true 会把 shell 脚本 checkout 成 CRLF，sh 执行会报
+# "$'\r': command not found"。husky 钩子固定 LF。
+.gitattributes text eol=lf
+.husky/** text eol=lf

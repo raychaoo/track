@@ -153,7 +153,9 @@ POST /api/activities/import（multipart：payload + points + source + photo）
 ```bash
 npm install
 npm run dev             # 默认读 data/seed.json，不需要 D1（可 `npm run dev -- -p 3100`）
-npm run typecheck       # 唯一的静态检查，没有 eslint / prettier / 测试套件
+npm run typecheck       # TypeScript 静态检查
+npm run lint            # Biome lint（存量诊断未清零，见本节末）
+npm run format          # Biome 全量格式化（会改整个仓库，按需手动跑）
 npm run build           # next build
 npm run cf:build        # opennextjs-cloudflare build（改动后一定要跑，验证 Worker 产物）
 npm run cf:preview      # 本地 workerd 预览（本地 miniflare 的 R2 需先 points:local / geo:local）
@@ -180,6 +182,17 @@ node scripts/strava-import.mjs --stage all   # 重新抓 Strava（会写 .strava
 - 只开一个 dev server（Next 16 单实例锁），换端口前先 kill 旧进程；不要在 `next dev` 运行时删 `.next`。
 - Windows / PowerShell：改含中文的源文件用编辑器或 Node 写，别用 `Set-Content` / 重定向（会坏编码）；
   `git commit -m` 里带 `|`、`"`、换行容易出事，把信息写到文件再 `git commit -F`。
+
+**代码风格（Biome + husky）**
+
+- 格式化 / 静态检查只有 Biome（`biome.jsonc`），没有 ESLint / Prettier；缩进 2 空格、双引号、
+  分号、行宽 100，`data/` 与 `public/` 不参与。
+- `npm install` 的 `prepare` 会装 husky 钩子；`git commit` 时 lint-staged 对**暂存文件**跑
+  `biome check --write --linter-enabled=false`（格式化 + import 排序），改完自动重新 `git add`。
+- 钩子**不跑 lint**：存量代码还有一批历史诊断（a11y、`noNonNullAssertion` 等），放进 pre-commit
+  会让「改一行老代码」直接提交不了。全量检查用 `npm run lint` / `npm run check`，新改动别新增诊断。
+- 全仓格式化用 `npm run format`（一次性大 diff，按需执行；日常靠提交钩子逐文件收敛）。
+- `.husky/**` 在 `.gitattributes` 里固定 LF，否则 Windows 的 `core.autocrlf` 会把钩子转成 CRLF。
 
 ## 10. 代码约定
 

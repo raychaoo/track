@@ -1,0 +1,55 @@
+{
+  // Biome 只做格式化 + 静态检查；仓库里没有 ESLint / Prettier。
+  // 提交前由 .husky/pre-commit → lint-staged 对暂存文件跑格式化（见 lint-staged.config.mjs）。
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "ignoreUnknown": true,
+    // data/ 是生成数据（seed.json、SQL），public/ 是静态资源；都不该被格式化工具改写默认风格。
+    "includes": ["**", "!data", "!public"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    // 现有代码里有不少长 Tailwind class 串，80 会切得过碎；100 是改动量最小的折中。
+    "lineWidth": 100,
+    // Windows 上 core.autocrlf=true 会把工作区文件 checkout 成 CRLF；固定 LF 会让
+    // `format:check` 把每个文件都判成未格式化。auto 按文件现有行尾走，跨平台都不抖。
+    "lineEnding": "auto"
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "jsxQuoteStyle": "double",
+      // 仓库里带分号的文件占多数（103/150），并且 .mjs 脚本、lib/ 全部带分号。
+      "semicolons": "always",
+      "trailingCommas": "all",
+      "arrowParentheses": "always"
+    }
+  },
+  "css": {
+    "parser": {
+      // Tailwind 4 的 @apply / @theme / @custom-variant 不是标准 CSS，需显式打开。
+      "tailwindDirectives": true
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended"
+    }
+  },
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  }
+}
